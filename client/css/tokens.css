@@ -1,0 +1,201 @@
+/* ====================================================================
+   DESIGN TOKENS & ADAPTIVE COLOR SCHEME (Light / Dark / System)
+   ==================================================================== */
+
+:root {
+  color-scheme: light dark;
+
+  /* Raw brand & palette tokens */
+  --primary-900: #0f172a;
+  --primary-800: #1e3a8a;
+  --primary-700: #1d4ed8;
+  --primary-600: #2563eb;
+  --primary-500: #3b82f6;
+  --primary-400: #60a5fa;
+  --primary-100: #dbeafe;
+  --primary-50: #eff6ff;
+
+  --success-color: #10b981;
+  --success-text-light: #065f46;
+  --success-text-dark: #6ee7b7;
+  --success-bg-light: #ecfdf5;
+  --success-bg-dark: rgba(16, 185, 129, 0.16);
+  --success-border-light: #a7f3d0;
+  --success-border-dark: rgba(16, 185, 129, 0.35);
+
+  --warning-color: #f59e0b;
+  --warning-text-light: #92400e;
+  --warning-text-dark: #fcd34d;
+  --warning-bg-light: #fffbeb;
+  --warning-bg-dark: rgba(245, 158, 11, 0.16);
+  --warning-border-light: #fde68a;
+  --warning-border-dark: rgba(245, 158, 11, 0.35);
+
+  --danger-color: #ef4444;
+  --danger-text-light: #991b1b;
+  --danger-text-dark: #fca5a5;
+  --danger-bg-light: #fef2f2;
+  --danger-bg-dark: rgba(239, 68, 68, 0.16);
+  --danger-border-light: #fecaca;
+  --danger-border-dark: rgba(239, 68, 68, 0.35);
+
+  --leave-color: #8b5cf6;
+  --leave-text-light: #5b21b6;
+  --leave-text-dark: #c4b5fd;
+  --leave-bg-light: #f5f3ff;
+  --leave-bg-dark: rgba(139, 92, 246, 0.18);
+  --leave-border-light: #ddd6fe;
+  --leave-border-dark: rgba(139, 92, 246, 0.35);
+
+  /* Semantic theme defaults (Light) */
+  --secondary-bg: #f8fafc;
+  --card-bg: #ffffff;
+  --surface-subtle: #f1f5f9;
+  --surface-hover: #f8fafc;
+  --border-color: #e2e8f0;
+  --border-light: #f1f5f9;
+
+  --text-main: #0f172a;
+  --text-muted: #64748b;
+  --text-light: #94a3b8;
+
+  --success-bg: var(--success-bg-light);
+  --success-border: var(--success-border-light);
+  --success-text: var(--success-text-light);
+
+  --warning-bg: var(--warning-bg-light);
+  --warning-border: var(--warning-border-light);
+  --warning-text: var(--warning-text-light);
+
+  --danger-bg: var(--danger-bg-light);
+  --danger-border: var(--danger-border-light);
+  --danger-text: var(--danger-text-light);
+
+  --leave-bg: var(--leave-bg-light);
+  --leave-border: var(--leave-border-light);
+  --leave-text: var(--leave-text-light);
+
+  --scrollbar-track: #f1f5f9;
+  --scrollbar-thumb: #94a3b8;
+
+  --sidebar-width: 264px;
+  --header-height: 70px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+  --shadow-lg: 0 10px 20px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.04);
+  --transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+
+  accent-color: var(--primary-600);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+/* Reflect meta[name="color-scheme"] override on :root */
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
+}
+
+/* Modern light-dark() adaptive tokens */
+@supports (color: light-dark(white, black)) {
+  :root {
+    --secondary-bg: light-dark(#f8fafc, #0b1120);
+    --card-bg: light-dark(#ffffff, #111827);
+    --surface-subtle: light-dark(#f1f5f9, #1e293b);
+    --surface-hover: light-dark(#f8fafc, #1a2436);
+    --border-color: light-dark(#e2e8f0, #263244);
+    --border-light: light-dark(#f1f5f9, #1e293b);
+
+    --text-main: light-dark(#0f172a, #f1f5f9);
+    --text-muted: light-dark(#64748b, #94a3b8);
+    --text-light: light-dark(#94a3b8, #64748b);
+
+    --success-bg: light-dark(var(--success-bg-light), var(--success-bg-dark));
+    --success-border: light-dark(var(--success-border-light), var(--success-border-dark));
+    --success-text: light-dark(var(--success-text-light), var(--success-text-dark));
+
+    --warning-bg: light-dark(var(--warning-bg-light), var(--warning-bg-dark));
+    --warning-border: light-dark(var(--warning-border-light), var(--warning-border-dark));
+    --warning-text: light-dark(var(--warning-text-light), var(--warning-text-dark));
+
+    --danger-bg: light-dark(var(--danger-bg-light), var(--danger-bg-dark));
+    --danger-border: light-dark(var(--danger-border-light), var(--danger-border-dark));
+    --danger-text: light-dark(var(--danger-text-light), var(--danger-text-dark));
+
+    --leave-bg: light-dark(var(--leave-bg-light), var(--leave-bg-dark));
+    --leave-border: light-dark(var(--leave-border-light), var(--leave-border-dark));
+    --leave-text: light-dark(var(--leave-text-light), var(--leave-text-dark));
+
+    --scrollbar-track: light-dark(#f1f5f9, #0f172a);
+    --scrollbar-thumb: light-dark(#94a3b8, #475569);
+    accent-color: light-dark(#2563eb, #60a5fa);
+  }
+}
+
+/* Fallback for browsers without light-dark() when OS prefers dark */
+@supports not (color: light-dark(white, black)) {
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --secondary-bg: #0b1120;
+      --card-bg: #111827;
+      --surface-subtle: #1e293b;
+      --surface-hover: #1a2436;
+      --border-color: #263244;
+      --border-light: #1e293b;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-light: #64748b;
+      --success-bg: var(--success-bg-dark);
+      --success-border: var(--success-border-dark);
+      --success-text: var(--success-text-dark);
+      --warning-bg: var(--warning-bg-dark);
+      --warning-border: var(--warning-border-dark);
+      --warning-text: var(--warning-text-dark);
+      --danger-bg: var(--danger-bg-dark);
+      --danger-border: var(--danger-border-dark);
+      --danger-text: var(--danger-text-dark);
+      --leave-bg: var(--leave-bg-dark);
+      --leave-border: var(--leave-border-dark);
+      --leave-text: var(--leave-text-dark);
+      --scrollbar-track: #0f172a;
+      --scrollbar-thumb: #475569;
+    }
+  }
+}
+
+/* Explicit attribute fallback for manual toggle */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --secondary-bg: #0b1120;
+  --card-bg: #111827;
+  --surface-subtle: #1e293b;
+  --surface-hover: #1a2436;
+  --border-color: #263244;
+  --border-light: #1e293b;
+  --text-main: #f1f5f9;
+  --text-muted: #94a3b8;
+  --text-light: #64748b;
+  --success-bg: var(--success-bg-dark);
+  --success-border: var(--success-border-dark);
+  --success-text: var(--success-text-dark);
+  --warning-bg: var(--warning-bg-dark);
+  --warning-border: var(--warning-border-dark);
+  --warning-text: var(--warning-text-dark);
+  --danger-bg: var(--danger-bg-dark);
+  --danger-border: var(--danger-border-dark);
+  --danger-text: var(--danger-text-dark);
+  --leave-bg: var(--leave-bg-dark);
+  --leave-border: var(--leave-border-dark);
+  --leave-text: var(--leave-text-dark);
+  --scrollbar-track: #0f172a;
+  --scrollbar-thumb: #475569;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}

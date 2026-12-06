@@ -1,0 +1,22 @@
+Smart Attendance Monitoring & Analytics System v2.0.0
+======================================================
+
+1. Run Smart-Attendance-Setup.exe (or Smart-Attendance-Setup.exe /Q for silent install)
+   to install the application into:
+   %LOCALAPPDATA%\SmartAttendance
+
+2. The installer automatically:
+   - Extracts the bundled Node.js runtime, server, and web client
+   - Generates a cryptographically random JWT_SECRET in .env
+   - Creates Desktop and Start Menu shortcuts
+   - Launches SmartAttendance.exe and opens http://localhost:5050
+
+3. Database Options:
+   - Local MongoDB (mongodb://127.0.0.1:27017/smart_attendance)
+   - MongoDB Atlas Cloud (update MONGODB_URI in %LOCALAPPDATA%\SmartAttendance\.env)
+   - Embedded MongoDB fallback (automatic if primary MongoDB is unavailable)
+
+4. Demo Accounts (auto-seeded on fresh database):
+   - Admin:   admin@college.edu / admin123
+   - Teacher: prof.sharma@college.edu / teacher123
+   - Student: 1MS21CS001 / student123

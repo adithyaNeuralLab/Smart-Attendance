@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script src="js/core/theme-init.js"></script>
+  <title>Student Management | Smart Attendance Monitoring System</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎓</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <div class="app-container">
+    <aside class="sidebar" aria-label="Main navigation">
+      <div class="sidebar-header">
+        <div class="sidebar-logo-icon" aria-hidden="true"><i class="fas fa-graduation-cap"></i></div>
+        <div class="sidebar-brand"><h1>Smart Attendance</h1><span>MongoDB Analytics</span></div>
+      </div>
+      <nav class="sidebar-nav">
+        <div class="nav-section-label">Main Menu</div>
+        <a href="dashboard.html" class="nav-item"><i class="fas fa-chart-pie" aria-hidden="true"></i><span>Dashboard</span></a>
+        <a href="attendance.html" class="nav-item"><i class="fas fa-clipboard-check" aria-hidden="true"></i><span>Mark Attendance</span></a>
+        <a href="leaves.html" class="nav-item"><i class="fas fa-envelope-open-text" aria-hidden="true"></i><span>Leave Requests</span></a>
+        <div class="nav-section-label">Academic Management</div>
+        <a href="students.html" class="nav-item active"><i class="fas fa-user-graduate" aria-hidden="true"></i><span>Students</span></a>
+        <a href="teachers.html" class="nav-item admin-only"><i class="fas fa-chalkboard-teacher" aria-hidden="true"></i><span>Teachers</span></a>
+        <a href="subjects.html" class="nav-item"><i class="fas fa-book-open" aria-hidden="true"></i><span>Subjects &amp; Classes</span></a>
+        <div class="nav-section-label">Monitoring &amp; Reports</div>
+        <a href="analytics.html" class="nav-item"><i class="fas fa-chart-line" aria-hidden="true"></i><span>Analytics</span></a>
+        <a href="low-attendance.html" class="nav-item"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i><span>Low Attendance</span></a>
+        <a href="reports.html" class="nav-item"><i class="fas fa-file-csv" aria-hidden="true"></i><span>Reports &amp; Export</span></a>
+        <div class="nav-section-label">System</div>
+        <a href="audit-logs.html" class="nav-item admin-only"><i class="fas fa-shield-halved" aria-hidden="true"></i><span>Audit Logs</span></a>
+        <a href="settings.html" class="nav-item"><i class="fas fa-cog" aria-hidden="true"></i><span>Settings</span></a>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="user-profile-badge">
+          <div class="user-profile-meta">
+            <div class="user-avatar">US</div>
+            <div class="user-info"><span class="user-name current-user-name">User</span><span class="user-role current-user-role">Role</span></div>
+          </div>
+          <button type="button" class="logout-btn" id="sidebarLogoutBtn" title="Sign out" style="padding:6px 10px; font-size:12px;"><i class="fas fa-sign-out-alt" aria-hidden="true"></i></button>
+        </div>
+      </div>
+    </aside>
+
+    <div class="main-wrapper">
+      <header class="top-header">
+        <div class="header-left">
+          <button type="button" class="mobile-toggle" aria-label="Toggle navigation" aria-expanded="false"><i class="fas fa-bars" aria-hidden="true"></i></button>
+          <div class="header-title-block"><h2>Student Roster &amp; Directory</h2><p>Manage student profiles, enrollments, and live attendance metrics</p></div>
+        </div>
+        <div class="header-right">
+          <div class="header-date-badge"><i class="far fa-calendar-alt" aria-hidden="true"></i><span>Today</span></div>
+          <button type="button" class="logout-btn" id="headerLogoutBtn" title="Sign out"><i class="fas fa-sign-out-alt" aria-hidden="true"></i><span>Logout</span></button>
+        </div>
+      </header>
+
+      <main id="main-content" class="page-body">
+        <div class="page-header-row">
+          <div class="page-titles">
+            <h3>Registered Students</h3>
+            <p>Search, filter, sort, bulk-import, and inspect individual student analytics</p>
+          </div>
+          <div class="page-actions admin-only">
+            <button type="button" id="openBulkImportBtn" class="btn btn-secondary">
+              <i class="fas fa-file-import" aria-hidden="true"></i> Bulk CSV Import
+            </button>
+            <button type="button" id="openAddStudentBtn" class="btn btn-primary">
+              <i class="fas fa-user-plus" aria-hidden="true"></i> Add New Student
+            </button>
+          </div>
+        </div>
+
+        <div class="filter-card">
+          <div class="filter-grid">
+            <div class="form-group">
+              <label for="searchInput"><i class="fas fa-search" aria-hidden="true"></i> Search Name / USN / Email</label>
+              <input type="text" id="searchInput" class="form-control" placeholder="Type to search...">
+            </div>
+            <div class="form-group">
+              <label for="deptFilter">Department</label>
+              <select id="deptFilter" class="form-control">
+                <option value="">All Departments</option>
+                <option value="Computer Science & Engineering">Computer Science &amp; Engineering</option>
+                <option value="Information Science & Engineering">Information Science &amp; Engineering</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="semFilter">Semester</label>
+              <select id="semFilter" class="form-control">
+                <option value="">All Semesters</option>
+                <option value="1">Sem 1</option><option value="2">Sem 2</option><option value="3">Sem 3</option>
+                <option value="4">Sem 4</option><option value="5">Sem 5</option><option value="6">Sem 6</option>
+                <option value="7">Sem 7</option><option value="8">Sem 8</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="secFilter">Section</label>
+              <select id="secFilter" class="form-control">
+                <option value="">All Sections</option>
+                <option value="A">Section A</option><option value="B">Section B</option><option value="C">Section C</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <button type="button" id="resetStudentFiltersBtn" class="btn btn-secondary" style="height:40px;">Reset</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-card">
+          <div class="table-card-header">
+            <div class="table-card-title"><i class="fas fa-users" style="color:var(--primary-500);" aria-hidden="true"></i><span>Student List</span></div>
+            <span class="badge badge-neutral" id="studentCountBadge">0 students</span>
+          </div>
+
+          <div class="table-responsive" tabindex="0" role="region" aria-label="Students directory">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="sortable-th" data-sort-field="usn">USN <i class="fas fa-sort" aria-hidden="true"></i></th>
+                  <th class="sortable-th" data-sort-field="name">Student Name <i class="fas fa-sort" aria-hidden="true"></i></th>
+                  <th class="sortable-th" data-sort-field="department">Department <i class="fas fa-sort" aria-hidden="true"></i></th>
+                  <th class="sortable-th" data-sort-field="semester">Sem / Sec <i class="fas fa-sort" aria-hidden="true"></i></th>
+                  <th>Contact</th>
+                  <th>Attendance %</th>
+                  <th>Status</th>
+                  <th style="text-align:right;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="studentsTableBody">
+                <tr class="table-loading-row"><td colspan="8"><span class="spinner"></span></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="pagination-bar">
+            <span id="studentsPageInfo">Page 1 of 1</span>
+            <div style="display:flex; gap:8px;">
+              <button type="button" id="prevStudentsPageBtn" class="btn btn-secondary btn-sm">Previous</button>
+              <button type="button" id="nextStudentsPageBtn" class="btn btn-secondary btn-sm">Next</button>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Add / Edit Student Dialog -->
+  <dialog id="studentDialog" class="app-dialog" aria-labelledby="studentModalTitle" closedby="any">
+    <div class="modal-header">
+      <h2 class="modal-title" id="studentModalTitle">Add Student</h2>
+      <button type="button" class="modal-close-btn" data-close-dialog="studentDialog" aria-label="Close"><i class="fas fa-times" aria-hidden="true"></i></button>
+    </div>
+    <form id="studentForm">
+      <div class="modal-body">
+        <input type="hidden" id="studentEditId">
+        <div class="form-group">
+          <label for="modalStudentName">Full Name *</label>
+          <input type="text" id="modalStudentName" class="form-control" required autofocus>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div class="form-group">
+            <label for="modalStudentUSN">USN *</label>
+            <input type="text" id="modalStudentUSN" class="form-control" style="text-transform:uppercase;" required>
+          </div>
+          <div class="form-group">
+            <label for="modalStudentEmail">Email *</label>
+            <input type="email" id="modalStudentEmail" class="form-control" required>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="modalStudentDept">Department *</label>
+          <select id="modalStudentDept" class="form-control" required>
+            <option value="Computer Science & Engineering">Computer Science &amp; Engineering</option>
+            <option value="Information Science & Engineering">Information Science &amp; Engineering</option>
+          </select>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px;">
+          <div class="form-group">
+            <label for="modalStudentSem">Semester *</label>
+            <input type="number" id="modalStudentSem" class="form-control" min="1" max="8" required>
+          </div>
+          <div class="form-group">
+            <label for="modalStudentSec">Section *</label>
+            <input type="text" id="modalStudentSec" class="form-control" maxlength="5" style="text-transform:uppercase;" required>
+          </div>
+          <div class="form-group">
+            <label for="modalStudentPhone">Phone</label>
+            <input type="text" id="modalStudentPhone" class="form-control">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-dialog="studentDialog">Cancel</button>
+        <button type="submit" id="saveStudentBtn" class="btn btn-primary"><i class="fas fa-check" aria-hidden="true"></i> Save Student</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Bulk CSV Import Dialog -->
+  <dialog id="bulkImportDialog" class="app-dialog" aria-labelledby="bulkImportTitle" closedby="any">
+    <div class="modal-header">
+      <h2 class="modal-title" id="bulkImportTitle"><i class="fas fa-file-import" style="color:var(--primary-500);" aria-hidden="true"></i> Bulk Import Students (CSV)</h2>
+      <button type="button" class="modal-close-btn" data-close-dialog="bulkImportDialog" aria-label="Close"><i class="fas fa-times" aria-hidden="true"></i></button>
+    </div>
+    <form id="bulkImportForm">
+      <div class="modal-body">
+        <p style="font-size:13px; color:var(--text-muted);">
+          Paste comma-separated lines with columns: <code>USN,Name,Email,Department,Semester,Section,Phone</code>. Default password is <code>student123</code>.
+        </p>
+        <div class="form-group">
+          <label for="bulkCsvInput">CSV Rows *</label>
+          <textarea id="bulkCsvInput" class="form-control" rows="7" placeholder="1MS21CS090,Diya Sharma,diya@college.edu,Computer Science &amp; Engineering,5,A,+91 9876500001" required autofocus></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-dialog="bulkImportDialog">Cancel</button>
+        <button type="submit" id="submitBulkImportBtn" class="btn btn-primary"><i class="fas fa-upload" aria-hidden="true"></i> Import Students</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Student Detail Dialog -->
+  <dialog id="studentDetailDialog" class="app-dialog dialog-lg" aria-labelledby="detailStudentName" closedby="any">
+    <div class="modal-header">
+      <h2 class="modal-title" id="detailStudentName">Student Report</h2>
+      <button type="button" class="modal-close-btn" data-close-dialog="studentDetailDialog" aria-label="Close"><i class="fas fa-times" aria-hidden="true"></i></button>
+    </div>
+    <div class="modal-body" id="detailModalBody"></div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" data-close-dialog="studentDetailDialog">Close</button>
+    </div>
+  </dialog>
+
+  <div id="toast-container" class="toast-container" role="region" aria-label="Notifications"></div>
+  <script src="js/core/utils.js"></script>
+  <script src="js/core/theme.js"></script>
+  <script src="js/core/toast.js"></script>
+  <script src="js/core/modal.js"></script>
+  <script src="js/core/api.js"></script>
+  <script src="js/core/auth.js"></script>
+  <script src="js/pages/students.js"></script>
+</body>
+</html>

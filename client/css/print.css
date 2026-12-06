@@ -1,0 +1,53 @@
+/* ====================================================================
+   PRINT-FRIENDLY INSTITUTIONAL A4 STYLING
+   ==================================================================== */
+
+.print-header {
+  display: none;
+}
+
+@media print {
+  .sidebar,
+  .top-header,
+  .page-actions,
+  .filter-card,
+  .btn,
+  .toast-container,
+  .logout-btn,
+  .theme-toggle-btn,
+  .mobile-toggle,
+  .pagination-bar {
+    display: none !important;
+  }
+
+  .main-wrapper {
+    margin-left: 0 !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .table-card,
+  .stat-card,
+  .chart-card {
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+  }
+
+  .data-table th,
+  .data-table td {
+    border: 1px solid #cbd5e1 !important;
+    padding: 7px 9px !important;
+    color: #000000 !important;
+  }
+
+  .print-header {
+    display: block !important;
+    margin-bottom: 18px;
+    border-bottom: 2px solid #000000;
+    padding-bottom: 10px;
+  }
+}

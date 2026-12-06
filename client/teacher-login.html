@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script src="js/core/theme-init.js"></script>
+  <title>Teacher Login | Smart Attendance Monitoring System</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎓</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="login-page-body">
+  <div class="login-bg-glow" aria-hidden="true"></div>
+
+  <main class="login-container">
+    <div class="login-header login-header-teacher">
+      <div class="login-logo" aria-hidden="true">
+        <i class="fas fa-chalkboard-teacher"></i>
+      </div>
+      <h2>Teacher &amp; Faculty Portal</h2>
+      <p>Enter your institutional email address and password</p>
+    </div>
+
+    <div class="login-body">
+      <div id="teacherLoginAlert" class="login-alert" role="alert"></div>
+
+      <form id="teacherLoginForm" autocomplete="on">
+        <div class="form-group" style="margin-bottom: 18px;">
+          <label for="teacherEmail"><i class="far fa-envelope" aria-hidden="true"></i> Faculty Email Address</label>
+          <input
+            type="email"
+            id="teacherEmail"
+            class="form-control"
+            placeholder="prof.sharma@college.edu"
+            required
+            autocomplete="email"
+          >
+        </div>
+
+        <div class="form-group" style="margin-bottom: 22px;">
+          <label for="teacherPassword"><i class="fas fa-lock" aria-hidden="true"></i> Password</label>
+          <div class="password-input-wrapper">
+            <input
+              type="password"
+              id="teacherPassword"
+              class="form-control"
+              placeholder="Enter your password"
+              required
+              autocomplete="current-password"
+            >
+            <button type="button" id="toggleTeacherPassword" class="password-toggle-btn" aria-label="Show password">
+              <i class="far fa-eye" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" id="teacherLoginSubmitBtn" class="btn btn-primary" style="background:#4f46e5; border-color:#4338ca; width: 100%; padding: 12px; font-size: 15px;">
+          <i class="fas fa-chalkboard-user" aria-hidden="true"></i> Sign In to Teacher Dashboard
+        </button>
+      </form>
+
+      <div style="text-align: center; margin-top: 18px;">
+        <a href="login.html" style="font-size: 13.5px; font-weight: 600; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px;">
+          <i class="fas fa-arrow-left" aria-hidden="true"></i> Return to Login Selection
+        </a>
+      </div>
+
+      <div class="quick-demo-accounts">
+        <div class="quick-demo-title">
+          <i class="fas fa-bolt" style="color:#f59e0b;" aria-hidden="true"></i> Quick Faculty Demo Accounts:
+        </div>
+        <div class="demo-buttons-row">
+          <button type="button" class="demo-btn" data-demo-email="prof.sharma@college.edu" data-demo-pass="teacher123">
+            Prof. Sharma (CSE)
+          </button>
+          <button type="button" class="demo-btn" data-demo-email="prof.suresh@college.edu" data-demo-pass="teacher123">
+            Prof. Suresh (ISE)
+          </button>
+          <button type="button" class="demo-btn" data-demo-email="admin@college.edu" data-demo-pass="admin123">
+            Admin
+          </button>
+        </div>
+        <small style="color:var(--text-muted); font-size:11px; display:block; margin-top:6px; text-align:center;">
+          Default demo password: <code>teacher123</code> / <code>admin123</code>
+        </small>
+      </div>
+    </div>
+  </main>
+
+  <div id="toast-container" class="toast-container" role="region" aria-label="Notifications"></div>
+  <script src="js/core/utils.js"></script>
+  <script src="js/core/theme.js"></script>
+  <script src="js/core/toast.js"></script>
+  <script src="js/core/api.js"></script>
+  <script src="js/pages/teacher-login.js"></script>
+</body>
+</html>

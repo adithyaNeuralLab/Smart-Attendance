@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script src="js/core/theme-init.js"></script>
+  <title>Settings &amp; Security | Smart Attendance Monitoring System</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎓</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <div class="app-container">
+    <aside class="sidebar staff-only" aria-label="Main navigation">
+      <div class="sidebar-header">
+        <div class="sidebar-logo-icon" aria-hidden="true"><i class="fas fa-graduation-cap"></i></div>
+        <div class="sidebar-brand"><h1>Smart Attendance</h1><span>MongoDB Analytics</span></div>
+      </div>
+      <nav class="sidebar-nav">
+        <div class="nav-section-label">Main Menu</div>
+        <a href="dashboard.html" class="nav-item"><i class="fas fa-chart-pie" aria-hidden="true"></i><span>Dashboard</span></a>
+        <a href="attendance.html" class="nav-item"><i class="fas fa-clipboard-check" aria-hidden="true"></i><span>Mark Attendance</span></a>
+        <a href="leaves.html" class="nav-item"><i class="fas fa-envelope-open-text" aria-hidden="true"></i><span>Leave Requests</span></a>
+        <div class="nav-section-label">Academic Management</div>
+        <a href="students.html" class="nav-item"><i class="fas fa-user-graduate" aria-hidden="true"></i><span>Students</span></a>
+        <a href="teachers.html" class="nav-item admin-only"><i class="fas fa-chalkboard-teacher" aria-hidden="true"></i><span>Teachers</span></a>
+        <a href="subjects.html" class="nav-item"><i class="fas fa-book-open" aria-hidden="true"></i><span>Subjects &amp; Classes</span></a>
+        <div class="nav-section-label">Monitoring &amp; Reports</div>
+        <a href="analytics.html" class="nav-item"><i class="fas fa-chart-line" aria-hidden="true"></i><span>Analytics</span></a>
+        <a href="low-attendance.html" class="nav-item"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i><span>Low Attendance</span></a>
+        <a href="reports.html" class="nav-item"><i class="fas fa-file-csv" aria-hidden="true"></i><span>Reports &amp; Export</span></a>
+        <div class="nav-section-label">System</div>
+        <a href="audit-logs.html" class="nav-item admin-only"><i class="fas fa-shield-halved" aria-hidden="true"></i><span>Audit Logs</span></a>
+        <a href="settings.html" class="nav-item active"><i class="fas fa-cog" aria-hidden="true"></i><span>Settings</span></a>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="user-profile-badge">
+          <div class="user-profile-meta">
+            <div class="user-avatar">US</div>
+            <div class="user-info"><span class="user-name current-user-name">User</span><span class="user-role current-user-role">Role</span></div>
+          </div>
+          <button type="button" class="logout-btn" id="sidebarLogoutBtn" title="Sign out" style="padding:6px 10px; font-size:12px;"><i class="fas fa-sign-out-alt" aria-hidden="true"></i></button>
+        </div>
+      </div>
+    </aside>
+
+    <div class="main-wrapper">
+      <header class="top-header">
+        <div class="header-left">
+          <button type="button" class="mobile-toggle staff-only" aria-label="Toggle navigation" aria-expanded="false"><i class="fas fa-bars" aria-hidden="true"></i></button>
+          <div class="header-title-block"><h2>Account Settings &amp; Security</h2><p>Manage profile information, password, and appearance preferences</p></div>
+        </div>
+        <div class="header-right">
+          <a href="dashboard.html" id="backToPortalLink" class="btn btn-secondary btn-sm"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back to Portal</a>
+          <button type="button" class="logout-btn" id="headerLogoutBtn" title="Sign out"><i class="fas fa-sign-out-alt" aria-hidden="true"></i><span>Logout</span></button>
+        </div>
+      </header>
+
+      <main id="main-content" class="page-body" style="max-width:860px;">
+        <!-- Appearance Theme -->
+        <div class="filter-card">
+          <h3 style="font-size:16px; font-weight:700; margin-bottom:6px;"><i class="fas fa-palette" style="color:var(--primary-500);" aria-hidden="true"></i> Appearance Theme</h3>
+          <p style="font-size:13px; color:var(--text-muted); margin-bottom:14px;">Choose whether the interface follows your operating system or pins a specific scheme.</p>
+          <div class="theme-options-grid">
+            <button type="button" class="theme-option-card" data-theme-choice="system"><i class="fas fa-desktop" aria-hidden="true"></i><span>System Default</span></button>
+            <button type="button" class="theme-option-card" data-theme-choice="light"><i class="fas fa-sun" aria-hidden="true"></i><span>Light Mode</span></button>
+            <button type="button" class="theme-option-card" data-theme-choice="dark"><i class="fas fa-moon" aria-hidden="true"></i><span>Dark Mode</span></button>
+          </div>
+        </div>
+
+        <!-- Profile Card -->
+        <div class="filter-card">
+          <h3 style="font-size:16px; font-weight:700; margin-bottom:14px;"><i class="fas fa-id-badge" style="color:var(--primary-500);" aria-hidden="true"></i> Profile Information</h3>
+          <form id="profileForm" style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+            <div class="form-group"><label for="profileName">Full Name</label><input type="text" id="profileName" class="form-control" required></div>
+            <div class="form-group"><label for="profileEmail">Email Address</label><input type="email" id="profileEmail" class="form-control" readonly></div>
+            <div class="form-group"><label for="profileRole">Role</label><input type="text" id="profileRole" class="form-control" readonly></div>
+            <div class="form-group"><label for="profileDepartment">Department</label><input type="text" id="profileDepartment" class="form-control" readonly></div>
+            <div class="form-group"><label for="profilePhone">Phone Number</label><input type="text" id="profilePhone" class="form-control" placeholder="+91 ..."></div>
+            <div style="grid-column:1 / -1; display:flex; justify-content:flex-end;">
+              <button type="submit" class="btn btn-primary"><i class="fas fa-save" aria-hidden="true"></i> Save Profile</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Change Password Card -->
+        <div class="filter-card">
+          <h3 style="font-size:16px; font-weight:700; margin-bottom:14px;"><i class="fas fa-key" style="color:var(--primary-500);" aria-hidden="true"></i> Change Password</h3>
+          <form id="changePasswordForm" style="display:grid; grid-template-columns:1fr; gap:14px; max-width:440px;">
+            <input type="text" name="username" autocomplete="username" class="sr-only" tabindex="-1" aria-hidden="true" value="">
+            <div class="form-group"><label for="currentPassword">Current Password *</label><input type="password" id="currentPassword" class="form-control" required autocomplete="current-password"></div>
+            <div class="form-group"><label for="newPassword">New Password (min 6 chars) *</label><input type="password" id="newPassword" class="form-control" minlength="6" required autocomplete="new-password"></div>
+            <div class="form-group"><label for="confirmNewPassword">Confirm New Password *</label><input type="password" id="confirmNewPassword" class="form-control" minlength="6" required autocomplete="new-password"></div>
+            <div>
+              <button type="submit" class="btn btn-primary"><i class="fas fa-shield-alt" aria-hidden="true"></i> Update Password</button>
+            </div>
+          </form>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" role="region" aria-label="Notifications"></div>
+  <script src="js/core/utils.js"></script>
+  <script src="js/core/theme.js"></script>
+  <script src="js/core/toast.js"></script>
+  <script src="js/core/modal.js"></script>
+  <script src="js/core/api.js"></script>
+  <script src="js/core/auth.js"></script>
+  <script src="js/pages/settings.js"></script>
+</body>
+</html>

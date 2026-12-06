@@ -1,0 +1,390 @@
+const path = require('path');
+// Load .env from project root or server directory
+require('dotenv').config({ path: path.resolve(__dirname, '../../.env') });
+require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
+const mongoose = require('mongoose');
+const { connectDB, disconnectDB } = require('../config/db');
+
+const User = require('../models/User');
+const Teacher = require('../models/Teacher');
+const Student = require('../models/Student');
+const Subject = require('../models/Subject');
+const AttendanceSession = require('../models/AttendanceSession');
+const AttendanceRecord = require('../models/AttendanceRecord');
+const LeaveRequest = require('../models/LeaveRequest');
+const AuditLog = require('../models/AuditLog');
+
+const seedData = async (shouldDisconnect = true) => {
+  try {
+    console.log('[Seed] Starting database seeding process...');
+    if (mongoose.connection.readyState === 0) {
+      await connectDB();
+    }
+
+    // Clear existing collections safely
+    console.log('[Seed] Cleaning old sample data...');
+    await AuditLog.deleteMany({});
+    await LeaveRequest.deleteMany({});
+    await AttendanceRecord.deleteMany({});
+    await AttendanceSession.deleteMany({});
+    await Subject.deleteMany({});
+    await Student.deleteMany({});
+    await Teacher.deleteMany({});
+    await User.deleteMany({});
+
+    // 1. Create Administrator
+    console.log('[Seed] Creating Administrator account (admin@college.edu / admin123)...');
+    const adminPasswordHash = await User.hashPassword('admin123');
+    const adminUser = await User.create({
+      name: 'System Administrator',
+      email: 'admin@college.edu',
+      passwordHash: adminPasswordHash,
+      role: 'admin',
+      department: 'Computer Science & Engineering'
+    });
+
+    // 2. Create Teachers and their User accounts
+    console.log('[Seed] Creating Teacher accounts...');
+    const teacherPasswordHash = await User.hashPassword('teacher123');
+
+    const teacherConfigs = [
+      {
+        name: 'Prof. Rajesh Sharma',
+        email: 'prof.sharma@college.edu',
+        department: 'Computer Science & Engineering',
+        phone: '+91 98765 43210'
+      },
+      {
+        name: 'Dr. Priya Patel',
+        email: 'prof.patel@college.edu',
+        department: 'Computer Science & Engineering',
+        phone: '+91 98765 43211'
+      },
+      {
+        name: 'Prof. Suresh Kumar',
+        email: 'prof.suresh@college.edu',
+        department: 'Information Science & Engineering',
+        phone: '+91 98765 43212'
+      }
+    ];
+
+    const teacherDocs = [];
+    for (const t of teacherConfigs) {
+      const user = await User.create({
+        name: t.name,
+        email: t.email,
+        passwordHash: teacherPasswordHash,
+        role: 'teacher',
+        department: t.department
+      });
+
+      const teacher = await Teacher.create({
+        name: t.name,
+        email: t.email,
+        department: t.department,
+        phone: t.phone,
+        userId: user._id,
+        assignedSubjects: []
+      });
+
+      teacherDocs.push(teacher);
+    }
+
+    // 3. Create Subjects
+    console.log('[Seed] Creating Subjects...');
+    const subjectsData = [
+      {
+        subjectName: 'Database Management Systems',
+        subjectCode: 'CS501',
+        department: 'Computer Science & Engineering',
+        semester: 5,
+        section: 'A',
+        teacherId: teacherDocs[0]._id
+      },
+      {
+        subjectName: 'Computer Networks',
+        subjectCode: 'CS502',
+        department: 'Computer Science & Engineering',
+        semester: 5,
+        section: 'A',
+        teacherId: teacherDocs[0]._id
+      },
+      {
+        subjectName: 'Software Engineering',
+        subjectCode: 'CS503',
+        department: 'Computer Science & Engineering',
+        semester: 5,
+        section: 'A',
+        teacherId: teacherDocs[1]._id
+      },
+      {
+        subjectName: 'Web Technologies',
+        subjectCode: 'CS504',
+        department: 'Computer Science & Engineering',
+        semester: 5,
+        section: 'B',
+        teacherId: teacherDocs[1]._id
+      },
+      {
+        subjectName: 'Data Structures & Algorithms',
+        subjectCode: 'IS501',
+        department: 'Information Science & Engineering',
+        semester: 5,
+        section: 'A',
+        teacherId: teacherDocs[2]._id
+      }
+    ];
+
+    const subjectDocs = await Subject.insertMany(subjectsData);
+
+    // Link assigned subjects to teachers
+    await Teacher.findByIdAndUpdate(teacherDocs[0]._id, {
+      assignedSubjects: [subjectDocs[0]._id, subjectDocs[1]._id]
+    });
+    await Teacher.findByIdAndUpdate(teacherDocs[1]._id, {
+      assignedSubjects: [subjectDocs[2]._id, subjectDocs[3]._id]
+    });
+    await Teacher.findByIdAndUpdate(teacherDocs[2]._id, {
+      assignedSubjects: [subjectDocs[4]._id]
+    });
+
+    // 4. Create 35 Students with realistic profiles
+    console.log('[Seed] Creating 35 Students (default password: student123)...');
+    const studentPasswordHash = await Student.hashPassword('student123');
+    const rawStudents = [
+      // Top Attendance tier (>90%)
+      { name: 'Aarav Sharma', usn: '1MS21CS001', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'high' },
+      { name: 'Ananya Rao', usn: '1MS21CS002', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'high' },
+      { name: 'Rohan Verma', usn: '1MS21CS003', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'high' },
+      { name: 'Tanvi Deshmukh', usn: '1MS21CS004', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'high' },
+      { name: 'Pooja Hegde', usn: '1MS21CS005', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'high' },
+      { name: 'Aditi Joshi', usn: '1MS21CS006', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'high' },
+      { name: 'Manish Pandey', usn: '1MS21CS007', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'high' },
+      { name: 'Siddharth Jain', usn: '1MS21CS008', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'high' },
+
+      // Good Attendance tier (75% - 89%)
+      { name: 'Karthik Reddy', usn: '1MS21CS009', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'medium' },
+      { name: 'Divya Nair', usn: '1MS21CS010', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'medium' },
+      { name: 'Neha Kulkarni', usn: '1MS21CS011', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'medium' },
+      { name: 'Aditya Sen', usn: '1MS21CS012', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'medium' },
+      { name: 'Shreya Iyer', usn: '1MS21CS013', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'medium' },
+      { name: 'Gautam Menon', usn: '1MS21CS014', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'medium' },
+      { name: 'Meera Pillai', usn: '1MS21CS015', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'medium' },
+      { name: 'Harish R', usn: '1MS21CS016', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'medium' },
+      { name: 'Varun Bhat', usn: '1MS21CS017', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'medium' },
+
+      // Low Attendance tier (<75% - Alerts trigger!)
+      { name: 'Rahul Gupta', usn: '1MS21CS018', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'low' },
+      { name: 'Vikram Singh', usn: '1MS21CS019', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'low' },
+      { name: 'Sneha Patil', usn: '1MS21CS020', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'critical' },
+      { name: 'Yashwanth Gowda', usn: '1MS21CS021', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'low' },
+      { name: 'Imran Khan', usn: '1MS21CS022', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'critical' },
+      { name: 'Deepak V', usn: '1MS21CS023', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'low' },
+
+      // Section B Students (Web Tech)
+      { name: 'Akash Mehta', usn: '1MS21CS024', sem: 5, sec: 'B', dept: 'Computer Science & Engineering', targetTier: 'high' },
+      { name: 'Kavya S', usn: '1MS21CS025', sem: 5, sec: 'B', dept: 'Computer Science & Engineering', targetTier: 'medium' },
+      { name: 'Nikhil Roy', usn: '1MS21CS026', sem: 5, sec: 'B', dept: 'Computer Science & Engineering', targetTier: 'low' },
+      { name: 'Bhavana M', usn: '1MS21CS027', sem: 5, sec: 'B', dept: 'Computer Science & Engineering', targetTier: 'high' },
+      { name: 'Rishi Kapoor', usn: '1MS21CS028', sem: 5, sec: 'B', dept: 'Computer Science & Engineering', targetTier: 'medium' },
+      { name: 'Swati Shenoy', usn: '1MS21CS029', sem: 5, sec: 'B', dept: 'Computer Science & Engineering', targetTier: 'critical' },
+
+      // ISE Students (IS501)
+      { name: 'Abhinav Bhat', usn: '1MS21IS001', sem: 5, sec: 'A', dept: 'Information Science & Engineering', targetTier: 'high' },
+      { name: 'Chaitra Hegde', usn: '1MS21IS002', sem: 5, sec: 'A', dept: 'Information Science & Engineering', targetTier: 'medium' },
+      { name: 'Dhruv Mittal', usn: '1MS21IS003', sem: 5, sec: 'A', dept: 'Information Science & Engineering', targetTier: 'high' },
+      { name: 'Esha Mukherjee', usn: '1MS21IS004', sem: 5, sec: 'A', dept: 'Information Science & Engineering', targetTier: 'low' },
+      { name: 'Farhan Zaidi', usn: '1MS21IS005', sem: 5, sec: 'A', dept: 'Information Science & Engineering', targetTier: 'medium' },
+      { name: 'Gayatri Devi', usn: '1MS21IS006', sem: 5, sec: 'A', dept: 'Information Science & Engineering', targetTier: 'critical' }
+    ];
+
+    const studentDocs = [];
+    for (const s of rawStudents) {
+      const student = await Student.create({
+        name: s.name,
+        usn: s.usn,
+        passwordHash: studentPasswordHash,
+        email: `${s.name.toLowerCase().replace(/[^a-z]/g, '.')}@college.edu`,
+        department: s.dept,
+        semester: s.sem,
+        section: s.sec,
+        phone: `+91 9${Math.floor(100000000 + Math.random() * 900000000)}`
+      });
+      student.targetTier = s.targetTier;
+      studentDocs.push(student);
+    }
+
+    // 5. Create Attendance Sessions across the past 3 weeks
+    console.log('[Seed] Creating Attendance Sessions and Records...');
+
+    const getPastDate = (daysAgo) => {
+      const d = new Date();
+      d.setDate(d.getDate() - daysAgo);
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return {
+        dateObj: d,
+        dateString: `${year}-${month}-${day}`
+      };
+    };
+
+    const sessionDays = [19, 18, 16, 15, 14, 12, 11, 9, 8, 7, 5, 2];
+
+    let totalRecordsCount = 0;
+    let totalSessionsCount = 0;
+
+    for (const subj of subjectDocs) {
+      const eligibleStudents = studentDocs.filter(
+        (st) =>
+          st.department === subj.department &&
+          st.semester === subj.semester &&
+          st.section === subj.section
+      );
+
+      if (eligibleStudents.length === 0) continue;
+
+      for (const dayAgo of sessionDays) {
+        const { dateObj, dateString } = getPastDate(dayAgo);
+
+        const teacherObj = teacherDocs.find((t) => t._id.equals(subj.teacherId));
+        const markedByUserId = teacherObj ? teacherObj.userId : adminUser._id;
+
+        const session = new AttendanceSession({
+          subjectId: subj._id,
+          date: dateObj,
+          dateString,
+          department: subj.department,
+          semester: subj.semester,
+          section: subj.section,
+          markedBy: markedByUserId,
+          remarks: `Regular lecture session for ${subj.subjectCode}`
+        });
+
+        let present = 0;
+        let absent = 0;
+        let leave = 0;
+
+        const recordsToInsert = [];
+
+        for (const st of eligibleStudents) {
+          let status = 'Present';
+
+          const rand = Math.random();
+          if (st.targetTier === 'high') {
+            if (rand < 0.94) status = 'Present';
+            else if (rand < 0.97) status = 'Leave';
+            else status = 'Absent';
+          } else if (st.targetTier === 'medium') {
+            if (rand < 0.81) status = 'Present';
+            else if (rand < 0.86) status = 'Leave';
+            else status = 'Absent';
+          } else if (st.targetTier === 'low') {
+            if (rand < 0.62) status = 'Present';
+            else if (rand < 0.69) status = 'Leave';
+            else status = 'Absent';
+          } else {
+            if (rand < 0.42) status = 'Present';
+            else if (rand < 0.48) status = 'Leave';
+            else status = 'Absent';
+          }
+
+          if (status === 'Present') present++;
+          else if (status === 'Absent') absent++;
+          else leave++;
+
+          recordsToInsert.push({
+            sessionId: session._id,
+            studentId: st._id,
+            subjectId: subj._id,
+            date: dateObj,
+            dateString,
+            status,
+            markedAt: dateObj,
+            remarks: status === 'Leave' ? 'Approved medical/event leave' : ''
+          });
+        }
+
+        session.totalStudents = eligibleStudents.length;
+        session.presentCount = present;
+        session.absentCount = absent;
+        session.leaveCount = leave;
+
+        await session.save();
+        totalSessionsCount++;
+
+        await AttendanceRecord.insertMany(recordsToInsert);
+        totalRecordsCount += recordsToInsert.length;
+      }
+    }
+
+    // 6. Seed sample Leave Requests and Audit Logs
+    const todayStr = getPastDate(0).dateString;
+    const yesterdayStr = getPastDate(1).dateString;
+    const tomorrowDate = new Date();
+    tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+    const tomorrowStr = `${tomorrowDate.getFullYear()}-${String(tomorrowDate.getMonth() + 1).padStart(2, '0')}-${String(tomorrowDate.getDate()).padStart(2, '0')}`;
+
+    await LeaveRequest.insertMany([
+      {
+        studentId: studentDocs[17]._id, // Rahul Gupta
+        subjectId: subjectDocs[0]._id,
+        startDate: todayStr,
+        endDate: tomorrowStr,
+        leaveType: 'Medical',
+        reason: 'Viral fever medical rest advised by campus clinic doctor.',
+        status: 'Pending'
+      },
+      {
+        studentId: studentDocs[8]._id, // Karthik Reddy
+        subjectId: null,
+        startDate: yesterdayStr,
+        endDate: todayStr,
+        leaveType: 'Academic / Event',
+        reason: 'Representing department in Inter-College Hackathon 2026.',
+        status: 'Approved',
+        reviewedBy: adminUser._id,
+        reviewRemarks: 'Approved with official event participation certificate.',
+        reviewedAt: new Date()
+      }
+    ]);
+
+    await AuditLog.create({
+      actorId: adminUser._id,
+      actorRole: 'admin',
+      actorName: adminUser.name,
+      actorIdentifier: adminUser.email,
+      action: 'SYSTEM_SEEDED',
+      targetType: 'System',
+      details: `Seeded ${studentDocs.length} students, ${teacherDocs.length} teachers, ${subjectDocs.length} subjects, and ${totalSessionsCount} sessions.`
+    });
+
+    console.log('----------------------------------------------------');
+    console.log('✅ DATABASE SEEDING COMPLETED SUCCESSFULLY!');
+    console.log(`   - 1 Administrator created (admin@college.edu / admin123)`);
+    console.log(`   - ${teacherDocs.length} Teachers created (password: teacher123)`);
+    console.log(`   - ${studentDocs.length} Students created across 2 departments`);
+    console.log(`   - ${subjectDocs.length} Subjects created`);
+    console.log(`   - ${totalSessionsCount} Attendance Sessions created`);
+    console.log(`   - ${totalRecordsCount} Individual Attendance Records inserted`);
+    console.log('----------------------------------------------------');
+
+    if (shouldDisconnect) {
+      await disconnectDB();
+      process.exit(0);
+    }
+  } catch (err) {
+    console.error('[Seed Error] Failed to seed database:', err);
+    if (shouldDisconnect) {
+      await disconnectDB();
+      process.exit(1);
+    }
+    throw err;
+  }
+};
+
+if (require.main === module) {
+  seedData(true);
+}
+
+module.exports = { seedData };

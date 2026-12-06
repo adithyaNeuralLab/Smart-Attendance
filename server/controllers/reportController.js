@@ -1,0 +1,235 @@
+const mongoose = require('mongoose');
+const Student = require('../models/Student');
+const Subject = require('../models/Subject');
+const AttendanceSession = require('../models/AttendanceSession');
+const AttendanceRecord = require('../models/AttendanceRecord');
+const { isValidObjectId, isValidDateString } = require('../middleware/validate');
+const { calculatePercentage, getAttendanceStatus } = require('../utils/attendanceMath');
+const { toCsv } = require('../utils/csvExporter');
+
+async function computeReportDataset({ department, semester, section, subjectId, startDate, endDate }) {
+  const studentFilter = {};
+  if (department && typeof department === 'string') studentFilter.department = department.trim();
+  if (semester !== undefined && semester !== '' && !Number.isNaN(Number(semester))) {
+    studentFilter.semester = Number(semester);
+  }
+  if (section && typeof section === 'string') studentFilter.section = section.trim().toUpperCase();
+
+  const students = await Student.find(studentFilter).select('-passwordHash').sort({ usn: 1 });
+  const studentIds = students.map((s) => s._id);
+
+  const recordMatch = { studentId: { $in: studentIds } };
+  if (subjectId) {
+    recordMatch.subjectId = new mongoose.Types.ObjectId(String(subjectId));
+  }
+  if (startDate || endDate) {
+    recordMatch.dateString = {};
+    if (startDate && isValidDateString(String(startDate))) recordMatch.dateString.$gte = String(startDate).trim();
+    if (endDate && isValidDateString(String(endDate))) recordMatch.dateString.$lte = String(endDate).trim();
+    if (Object.keys(recordMatch.dateString).length === 0) delete recordMatch.dateString;
+  }
+
+  const recordAggregates = await AttendanceRecord.aggregate([
+    { $match: recordMatch },
+    {
+      $group: {
+        _id: '$studentId',
+        present: { $sum: { $cond: [{ $eq: ['$status', 'Present'] }, 1, 0] } },
+        absent: { $sum: { $cond: [{ $eq: ['$status', 'Absent'] }, 1, 0] } },
+        leave: { $sum: { $cond: [{ $eq: ['$status', 'Leave'] }, 1, 0] } }
+      }
+    }
+  ]);
+
+  const map = {};
+  recordAggregates.forEach((r) => {
+    map[r._id.toString()] = r;
+  });
+
+  const rows = students.map((st) => {
+    const r = map[st._id.toString()] || { present: 0, absent: 0, leave: 0 };
+    const eligible = r.present + r.absent;
+    const pct = calculatePercentage(r.present, r.absent);
+    return {
+      _id: st._id,
+      usn: st.usn,
+      name: st.name,
+      email: st.email,
+      department: st.department,
+      semester: st.semester,
+      section: st.section,
+      eligibleClasses: eligible,
+      present: r.present,
+      absent: r.absent,
+      leave: r.leave,
+      percentage: pct,
+      status: getAttendanceStatus(pct),
+      examEligible: pct >= 75 || eligible === 0
+    };
+  });
+
+  return rows;
+}
+
+// @desc    Get institutional summary report (students, subjects, departments)
+// @route   GET /api/reports/summary
+// @access  Private (Teacher or Admin)
+exports.getReportSummary = async (req, res, next) => {
+  try {
+    const { department, semester, section, subjectId, startDate, endDate } = req.query;
+
+    if (subjectId && !isValidObjectId(String(subjectId))) {
+      return res.status(400).json({ success: false, message: 'Invalid subjectId parameter.' });
+    }
+
+    const studentsReport = await computeReportDataset({
+      department,
+      semester,
+      section,
+      subjectId,
+      startDate,
+      endDate
+    });
+
+    const subjectFilter = {};
+    if (department) subjectFilter.department = department.trim();
+    if (semester !== undefined && semester !== '' && !Number.isNaN(Number(semester))) {
+      subjectFilter.semester = Number(semester);
+    }
+    if (section) subjectFilter.section = section.trim().toUpperCase();
+    if (subjectId) subjectFilter._id = subjectId;
+
+    const subjects = await Subject.find(subjectFilter).populate('teacherId', 'name email').sort({ subjectCode: 1 });
+    const subjectIds = subjects.map((s) => s._id);
+
+    const sessionCounts = await AttendanceSession.aggregate([
+      { $match: { subjectId: { $in: subjectIds } } },
+      {
+        $group: {
+          _id: '$subjectId',
+          sessions: { $sum: 1 },
+          totalPresent: { $sum: '$presentCount' },
+          totalAbsent: { $sum: '$absentCount' },
+          totalLeave: { $sum: '$leaveCount' }
+        }
+      }
+    ]);
+
+    const subjMap = {};
+    sessionCounts.forEach((sc) => {
+      subjMap[sc._id.toString()] = sc;
+    });
+
+    const subjectSummary = subjects.map((s) => {
+      const sc = subjMap[s._id.toString()] || { sessions: 0, totalPresent: 0, totalAbsent: 0, totalLeave: 0 };
+      const pct = calculatePercentage(sc.totalPresent, sc.totalAbsent);
+      return {
+        _id: s._id,
+        subjectCode: s.subjectCode,
+        subjectName: s.subjectName,
+        department: s.department,
+        semester: s.semester,
+        section: s.section,
+        teacherName: s.teacherId ? s.teacherId.name : 'Unassigned',
+        sessionsCount: sc.sessions,
+        totalPresent: sc.totalPresent,
+        totalAbsent: sc.totalAbsent,
+        totalLeave: sc.totalLeave,
+        averagePercentage: pct
+      };
+    });
+
+    const totalStudents = studentsReport.length;
+    const eligibleStudents = studentsReport.filter((s) => s.percentage >= 75 && s.eligibleClasses > 0).length;
+    const defaultersCount = studentsReport.filter((s) => s.percentage < 75 && s.eligibleClasses > 0).length;
+    const counted = studentsReport.filter((s) => s.eligibleClasses > 0);
+    const overallAvg =
+      counted.length > 0
+        ? Number((counted.reduce((acc, s) => acc + s.percentage, 0) / counted.length).toFixed(2))
+        : 0;
+
+    res.status(200).json({
+      success: true,
+      generatedAt: new Date().toISOString(),
+      overview: {
+        totalStudents,
+        eligibleStudents,
+        defaultersCount,
+        overallAveragePercentage: overallAvg,
+        totalSubjects: subjectSummary.length
+      },
+      subjectSummary,
+      students: studentsReport
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// @desc    Export filtered attendance report as formula-safe CSV
+// @route   GET /api/reports/export/csv
+// @access  Private (Teacher or Admin)
+exports.exportCsvReport = async (req, res, next) => {
+  try {
+    const { department, semester, section, subjectId, startDate, endDate, onlyLow } = req.query;
+
+    if (subjectId && !isValidObjectId(String(subjectId))) {
+      return res.status(400).json({ success: false, message: 'Invalid subjectId parameter.' });
+    }
+
+    let rowsData = await computeReportDataset({
+      department,
+      semester,
+      section,
+      subjectId,
+      startDate,
+      endDate
+    });
+
+    if (onlyLow === 'true') {
+      rowsData = rowsData.filter((r) => r.percentage < 75 && r.eligibleClasses > 0);
+    }
+
+    const headers = [
+      'USN',
+      'Student Name',
+      'Email',
+      'Department',
+      'Semester',
+      'Section',
+      'Eligible Classes',
+      'Present',
+      'Absent',
+      'Approved Leave',
+      'Attendance %',
+      'Standing',
+      'Exam Eligibility'
+    ];
+
+    const csvRows = rowsData.map((r) => [
+      r.usn,
+      r.name,
+      r.email,
+      r.department,
+      r.semester,
+      r.section,
+      r.eligibleClasses,
+      r.present,
+      r.absent,
+      r.leave,
+      `${r.percentage}%`,
+      r.status,
+      r.examEligible ? 'Eligible (>=75%)' : 'At Risk (<75%)'
+    ]);
+
+    const csvString = toCsv(headers, csvRows);
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    const filePrefix = onlyLow === 'true' ? 'low-attendance-defaulters' : 'attendance-report';
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${filePrefix}-${dateStamp}.csv"`);
+    res.status(200).send(csvString);
+  } catch (err) {
+    next(err);
+  }
+};

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script src="js/core/theme-init.js"></script>
+  <title>Student Login | Smart Attendance Monitoring System</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎓</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="login-page-body">
+  <div class="login-bg-glow" aria-hidden="true"></div>
+
+  <main class="login-container">
+    <div class="login-header">
+      <div class="login-logo" aria-hidden="true">
+        <i class="fas fa-user-graduate"></i>
+      </div>
+      <h2>Student Portal Login</h2>
+      <p>Enter your University Seat Number (USN) and password</p>
+    </div>
+
+    <div class="login-body">
+      <div id="studentLoginAlert" class="login-alert" role="alert"></div>
+
+      <form id="studentLoginForm" autocomplete="on">
+        <div class="form-group" style="margin-bottom: 18px;">
+          <label for="studentUSN"><i class="fas fa-id-card" aria-hidden="true"></i> University Seat Number (USN)</label>
+          <input
+            type="text"
+            id="studentUSN"
+            class="form-control"
+            placeholder="e.g. 1MS21CS001"
+            required
+            autocomplete="username"
+            style="text-transform: uppercase;"
+          >
+        </div>
+
+        <div class="form-group" style="margin-bottom: 22px;">
+          <label for="studentPassword"><i class="fas fa-lock" aria-hidden="true"></i> Password</label>
+          <div class="password-input-wrapper">
+            <input
+              type="password"
+              id="studentPassword"
+              class="form-control"
+              placeholder="Enter your student password"
+              required
+              autocomplete="current-password"
+            >
+            <button type="button" id="toggleStudentPassword" class="password-toggle-btn" aria-label="Show password">
+              <i class="far fa-eye" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" id="studentLoginSubmitBtn" class="btn btn-primary" style="width: 100%; padding: 12px; font-size: 15px;">
+          <i class="fas fa-arrow-right-to-bracket" aria-hidden="true"></i> Sign In to Student Dashboard
+        </button>
+      </form>
+
+      <div style="text-align: center; margin-top: 18px;">
+        <a href="login.html" style="font-size: 13.5px; font-weight: 600; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px;">
+          <i class="fas fa-arrow-left" aria-hidden="true"></i> Return to Login Selection
+        </a>
+      </div>
+
+      <div class="quick-demo-accounts">
+        <div class="quick-demo-title">
+          <i class="fas fa-bolt" style="color:#f59e0b;" aria-hidden="true"></i> Quick Student Demo Accounts:
+        </div>
+        <div class="demo-buttons-row">
+          <button type="button" class="demo-btn" data-demo-usn="1MS21CS001" data-demo-pass="student123">
+            1MS21CS001 (High)
+          </button>
+          <button type="button" class="demo-btn" data-demo-usn="1MS21CS018" data-demo-pass="student123">
+            1MS21CS018 (Low)
+          </button>
+          <button type="button" class="demo-btn" data-demo-usn="1MS21CS020" data-demo-pass="student123">
+            1MS21CS020 (Critical)
+          </button>
+        </div>
+        <small style="color:var(--text-muted); font-size:11px; display:block; margin-top:6px; text-align:center;">
+          Default demo password: <code>student123</code>
+        </small>
+      </div>
+    </div>
+  </main>
+
+  <div id="toast-container" class="toast-container" role="region" aria-label="Notifications"></div>
+  <script src="js/core/utils.js"></script>
+  <script src="js/core/theme.js"></script>
+  <script src="js/core/toast.js"></script>
+  <script src="js/core/api.js"></script>
+  <script src="js/pages/student-login.js"></script>
+</body>
+</html>

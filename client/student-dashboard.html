@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script src="js/core/theme-init.js"></script>
+  <title>Student Dashboard | Smart Attendance Monitoring System</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎓</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <div class="app-container app-single-column">
+    <header class="top-header" style="padding: 0 28px;">
+      <div class="header-left">
+        <div style="display:flex; align-items:center; gap:12px;">
+          <div class="sidebar-logo-icon" style="width:36px; height:36px; font-size:18px;" aria-hidden="true">
+            <i class="fas fa-graduation-cap"></i>
+          </div>
+          <div>
+            <h2 style="font-size:17px; font-weight:800; line-height:1.2;">Smart Attendance System</h2>
+            <small style="color:var(--text-muted); font-size:11.5px;">Student Portal</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <div class="header-date-badge">
+          <i class="far fa-calendar-alt" aria-hidden="true"></i>
+          <span>Today</span>
+        </div>
+        <a href="settings.html" class="btn btn-secondary btn-sm" title="Account settings & password">
+          <i class="fas fa-cog" aria-hidden="true"></i> <span>Settings</span>
+        </a>
+        <button type="button" class="logout-btn" id="studentLogoutBtn" title="Sign out of student portal">
+          <i class="fas fa-sign-out-alt" aria-hidden="true"></i>
+          <span>Sign Out</span>
+        </button>
+      </div>
+    </header>
+
+    <main id="main-content" class="student-dashboard-wrapper">
+      <div class="student-hero-banner">
+        <div class="student-profile-info">
+          <div class="student-avatar-lg" id="studentAvatarText">ST</div>
+          <div class="student-meta-details">
+            <h2 id="studentFullName">Loading Student Profile...</h2>
+            <p>
+              <span><i class="fas fa-id-card" aria-hidden="true"></i> USN: <strong id="studentUSNText" style="color:#ffffff; font-family:monospace;">-</strong></span>
+              <span class="student-meta-pill" id="studentDeptPill">Department</span>
+              <span class="student-meta-pill" id="studentSemSecPill">Sem - Sec</span>
+            </p>
+          </div>
+        </div>
+
+        <div class="student-status-indicator-box">
+          <div style="font-size:12px; text-transform:uppercase; letter-spacing:0.5px; opacity:0.9;">Cumulative Attendance</div>
+          <div class="big-pct" id="heroOverallPct">-%</div>
+          <div style="margin-top:4px;">
+            <span class="badge" id="heroStatusBadge" style="background:#ffffff; color:#0f172a;">Checking...</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="eligibilityNoticeBox" class="eligibility-alert-card eligibility-good" style="display:none;" role="status"></div>
+
+      <div style="display:flex; justify-content:flex-end; gap:10px; margin-bottom:20px; flex-wrap:wrap;" class="page-actions">
+        <button type="button" id="openApplyLeaveBtn" class="btn btn-primary">
+          <i class="fas fa-calendar-plus" aria-hidden="true"></i> Apply for Leave
+        </button>
+        <button type="button" id="printStudentSummaryBtn" class="btn btn-secondary">
+          <i class="fas fa-print" aria-hidden="true"></i> Print Summary
+        </button>
+      </div>
+
+      <div class="stat-cards-grid">
+        <div class="stat-card">
+          <div class="stat-content">
+            <span class="stat-label">Overall Attendance</span>
+            <span class="stat-value" id="cardStudentOverallPct" style="color:var(--primary-500);">-</span>
+            <span class="stat-meta"><i class="fas fa-percent" aria-hidden="true"></i> Academic percentage</span>
+          </div>
+          <div class="stat-icon-wrapper stat-icon-blue" aria-hidden="true"><i class="fas fa-chart-pie"></i></div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-content">
+            <span class="stat-label">Total Classes Conducted</span>
+            <span class="stat-value" id="cardTotalConducted">-</span>
+            <span class="stat-meta"><i class="fas fa-book-open" aria-hidden="true"></i> Completed sessions</span>
+          </div>
+          <div class="stat-icon-wrapper stat-icon-purple" aria-hidden="true"><i class="fas fa-calendar-check"></i></div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-content">
+            <span class="stat-label">Classes Attended</span>
+            <span class="stat-value" id="cardClassesAttended" style="color:var(--success-color);">-</span>
+            <span class="stat-meta"><i class="fas fa-check-circle" style="color:var(--success-color);" aria-hidden="true"></i> Present roll calls</span>
+          </div>
+          <div class="stat-icon-wrapper stat-icon-green" aria-hidden="true"><i class="fas fa-user-check"></i></div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-content">
+            <span class="stat-label">Classes Missed</span>
+            <span class="stat-value" id="cardClassesMissed" style="color:var(--danger-color);">-</span>
+            <span class="stat-meta"><i class="fas fa-times-circle" style="color:var(--danger-color);" aria-hidden="true"></i> Unexcused absences</span>
+          </div>
+          <div class="stat-icon-wrapper stat-icon-red" aria-hidden="true"><i class="fas fa-user-xmark"></i></div>
+        </div>
+      </div>
+
+      <!-- Subject Chart -->
+      <div class="chart-card" style="margin-bottom: 24px;">
+        <div class="chart-card-header">
+          <div class="chart-card-title">
+            <i class="fas fa-chart-bar" style="color:var(--primary-500);" aria-hidden="true"></i>
+            <span>Subject-Wise Attendance Overview</span>
+          </div>
+          <span class="chart-card-subtitle">Minimum 75% required per subject</span>
+        </div>
+        <div class="chart-container" style="height:230px;">
+          <canvas id="studentSubjectChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Subject Breakdown -->
+      <div class="table-card">
+        <div class="table-card-header">
+          <div class="table-card-title">
+            <i class="fas fa-book-bookmark" style="color:var(--primary-500);" aria-hidden="true"></i>
+            <span>Subject-Wise Attendance Breakdown</span>
+          </div>
+          <span style="font-size:12.5px; color:var(--text-muted);">Formula: (Present / Eligible) &times; 100</span>
+        </div>
+
+        <div class="table-responsive" tabindex="0" role="region" aria-label="Subject-wise attendance breakdown">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Subject Code</th>
+                <th>Course Title</th>
+                <th style="text-align:center;">Conducted</th>
+                <th style="text-align:center;">Attended</th>
+                <th style="text-align:center;">Missed</th>
+                <th style="text-align:center;">Leave</th>
+                <th>Percentage</th>
+                <th>Status</th>
+                <th>75% Target Advisor</th>
+              </tr>
+            </thead>
+            <tbody id="studentSubjectsTableBody">
+              <tr class="table-loading-row">
+                <td colspan="9"><span class="spinner"></span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Leave Requests History -->
+      <div class="table-card" style="margin-top: 24px;">
+        <div class="table-card-header">
+          <div class="table-card-title">
+            <i class="fas fa-envelope-open-text" style="color:var(--leave-color);" aria-hidden="true"></i>
+            <span>My Leave Applications</span>
+          </div>
+          <span style="font-size:12.5px; color:var(--text-muted);">Track faculty review status</span>
+        </div>
+
+        <div class="table-responsive" tabindex="0" role="region" aria-label="My leave applications">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Dates</th>
+                <th>Type</th>
+                <th>Subject</th>
+                <th>Reason</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="studentLeavesBody">
+              <tr class="table-loading-row">
+                <td colspan="5"><span class="spinner"></span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Recent Class Attendance Log -->
+      <div class="table-card" style="margin-top: 24px;">
+        <div class="table-card-header">
+          <div class="table-card-title">
+            <i class="fas fa-clock-rotate-left" style="color:var(--primary-500);" aria-hidden="true"></i>
+            <span>Recent Class Attendance Log</span>
+          </div>
+          <span style="font-size:12.5px; color:var(--text-muted);">Most recent class roll-calls</span>
+        </div>
+
+        <div class="table-responsive" tabindex="0" role="region" aria-label="Recent class attendance log">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Course Code</th>
+                <th>Course Name</th>
+                <th>Recorded Status</th>
+                <th>Remarks</th>
+              </tr>
+            </thead>
+            <tbody id="studentLogsTableBody">
+              <tr class="table-loading-row">
+                <td colspan="5"><span class="spinner"></span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Apply Leave Native Dialog -->
+  <dialog id="studentLeaveDialog" class="app-dialog" aria-labelledby="leaveDialogTitle" closedby="any">
+    <div class="modal-header">
+      <h2 class="modal-title" id="leaveDialogTitle">
+        <i class="fas fa-calendar-plus" style="color:var(--primary-500);" aria-hidden="true"></i>
+        <span>Apply for Academic / Medical Leave</span>
+      </h2>
+      <button type="button" class="modal-close-btn" data-close-dialog="studentLeaveDialog" aria-label="Close dialog">
+        <i class="fas fa-times" aria-hidden="true"></i>
+      </button>
+    </div>
+    <form id="studentLeaveForm">
+      <div class="modal-body">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div class="form-group">
+            <label for="leaveStartDate">Start Date *</label>
+            <input type="date" id="leaveStartDate" class="form-control" required autofocus>
+          </div>
+          <div class="form-group">
+            <label for="leaveEndDate">End Date *</label>
+            <input type="date" id="leaveEndDate" class="form-control" required>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div class="form-group">
+            <label for="leaveSubjectType">Leave Type</label>
+            <select id="leaveSubjectType" class="form-control">
+              <option value="Medical">Medical</option>
+              <option value="Academic / Event">Academic / Event</option>
+              <option value="Duty Leave">Duty Leave</option>
+              <option value="Personal">Personal</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="leaveSubjectSelect">Subject Scope</label>
+            <select id="leaveSubjectSelect" class="form-control">
+              <option value="">All Subjects (Full Day)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="leaveReason">Reason / Details *</label>
+          <textarea id="leaveReason" class="form-control" rows="3" minlength="5" maxlength="500" placeholder="Briefly explain your absence reason..." required></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-dialog="studentLeaveDialog">Cancel</button>
+        <button type="submit" id="submitLeaveBtn" class="btn btn-primary">
+          <i class="fas fa-paper-plane" aria-hidden="true"></i> Submit Application
+        </button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast-container" class="toast-container" role="region" aria-label="Notifications"></div>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="js/core/utils.js"></script>
+  <script src="js/core/theme.js"></script>
+  <script src="js/core/toast.js"></script>
+  <script src="js/core/modal.js"></script>
+  <script src="js/core/api.js"></script>
+  <script src="js/core/auth.js"></script>
+  <script src="js/pages/student-dashboard.js"></script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script src="js/core/theme-init.js"></script>
+  <title>Login Selection | Smart Attendance Monitoring System</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎓</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="login-page-body">
+  <div class="login-bg-glow" aria-hidden="true"></div>
+
+  <main class="portal-selection-container">
+    <div style="display:flex; justify-content:flex-end; margin-bottom:12px;">
+      <button type="button" class="theme-toggle-btn" data-theme-toggle="true" aria-label="Toggle color theme"></button>
+    </div>
+
+    <div class="portal-hero">
+      <div class="portal-hero-logo" aria-hidden="true">
+        <i class="fas fa-graduation-cap"></i>
+      </div>
+      <h1>Smart Attendance Monitoring System</h1>
+      <p>MongoDB-Based Attendance Management, Leave &amp; Analytics Platform</p>
+    </div>
+
+    <div class="portal-cards-grid">
+      <a href="student-login.html" class="portal-card" id="studentPortalCard">
+        <div class="portal-card-icon student-icon-bg" aria-hidden="true">
+          <i class="fas fa-user-graduate"></i>
+        </div>
+        <h3>Student Login</h3>
+        <p>Access your personal attendance dashboard, subject-wise eligibility calculator, class logs, and submit leave requests.</p>
+        <span class="portal-card-btn portal-card-btn-student">
+          <i class="fas fa-arrow-right-to-bracket" aria-hidden="true"></i> Student Login &rarr;
+        </span>
+      </a>
+
+      <a href="teacher-login.html" class="portal-card" id="teacherPortalCard">
+        <div class="portal-card-icon teacher-icon-bg" aria-hidden="true">
+          <i class="fas fa-chalkboard-teacher"></i>
+        </div>
+        <h3>Teacher &amp; Admin Login</h3>
+        <p>Faculty &amp; Admin portal for roll-call attendance, leave approvals, student/curriculum management, analytics, and CSV reports.</p>
+        <span class="portal-card-btn portal-card-btn-teacher">
+          <i class="fas fa-chalkboard-user" aria-hidden="true"></i> Teacher Login &rarr;
+        </span>
+      </a>
+    </div>
+
+    <div style="text-align: center; margin-top: 24px; color: #cbd5e1; font-size: 13px;">
+      <i class="fas fa-shield-halved" aria-hidden="true"></i> Secure JWT &amp; MongoDB-authenticated college attendance portal
+    </div>
+  </main>
+
+  <div id="toast-container" class="toast-container" role="region" aria-label="Notifications"></div>
+  <script src="js/core/utils.js"></script>
+  <script src="js/core/theme.js"></script>
+  <script src="js/core/toast.js"></script>
+  <script src="js/core/api.js"></script>
+  <script src="js/pages/login.js"></script>
+</body>
+</html>

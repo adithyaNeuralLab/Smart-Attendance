@@ -1,0 +1,477 @@
+/* ====================================================================
+   PAGE-SPECIFIC STYLES: LOGIN, STUDENT PORTAL, ROLL CALL, REPORTS
+   ==================================================================== */
+
+/* Login Gateway & Auth Pages */
+.login-page-body {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 50%, #1e293b 100%);
+  padding: 24px;
+  position: relative;
+  overflow-x: hidden;
+}
+
+.login-bg-glow {
+  position: absolute;
+  width: 520px;
+  height: 520px;
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.35) 0%, rgba(37, 99, 235, 0) 70%);
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.portal-selection-container {
+  width: 100%;
+  max-width: 840px;
+  z-index: 10;
+  margin: 20px auto;
+}
+
+.portal-hero {
+  text-align: center;
+  color: #ffffff;
+  margin-bottom: 30px;
+}
+
+.portal-hero-logo {
+  width: 68px;
+  height: 68px;
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  border-radius: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  margin-bottom: 14px;
+  box-shadow: 0 10px 25px rgba(37, 99, 235, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.portal-hero h1 {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  margin-bottom: 6px;
+}
+
+.portal-hero p {
+  font-size: 15px;
+  color: #93c5fd;
+}
+
+.portal-cards-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+
+.portal-card {
+  background: var(--card-bg);
+  color: var(--text-main);
+  border-radius: var(--radius-lg);
+  padding: 34px 28px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.25);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  transition: all 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  border: 2px solid var(--border-color);
+  text-decoration: none;
+}
+
+.portal-card:hover {
+  transform: translateY(-6px);
+  border-color: var(--primary-500);
+  color: var(--text-main);
+}
+
+.portal-card-icon {
+  width: 74px;
+  height: 74px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  margin-bottom: 18px;
+  transition: var(--transition);
+}
+
+.student-icon-bg {
+  background: rgba(37, 99, 235, 0.12);
+  color: #3b82f6;
+  border: 1px solid rgba(59, 130, 246, 0.3);
+}
+
+.teacher-icon-bg {
+  background: rgba(124, 58, 237, 0.12);
+  color: #8b5cf6;
+  border: 1px solid rgba(139, 92, 246, 0.3);
+}
+
+.portal-card:hover .student-icon-bg {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  color: #ffffff;
+}
+
+.portal-card:hover .teacher-icon-bg {
+  background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%);
+  color: #ffffff;
+}
+
+.portal-card h3 {
+  font-size: 20px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.portal-card p {
+  font-size: 13.5px;
+  color: var(--text-muted);
+  line-height: 1.5;
+  margin-bottom: 22px;
+  flex: 1;
+}
+
+.portal-card-btn {
+  width: 100%;
+  padding: 12px 20px;
+  font-size: 14.5px;
+  font-weight: 700;
+  border-radius: var(--radius-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  transition: var(--transition);
+}
+
+.portal-card-btn-student {
+  background: var(--primary-600);
+  color: #ffffff;
+}
+
+.portal-card-btn-teacher {
+  background: #7c3aed;
+  color: #ffffff;
+}
+
+.login-container {
+  width: 100%;
+  max-width: 460px;
+  background: var(--card-bg);
+  color: var(--text-main);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+  z-index: 10;
+  border: 1px solid var(--border-color);
+}
+
+.login-header {
+  background: linear-gradient(135deg, #1e40af 0%, #2563eb 100%);
+  padding: 30px 26px;
+  color: #ffffff;
+  text-align: center;
+}
+
+.login-header-teacher {
+  background: linear-gradient(135deg, #4338ca 0%, #6366f1 100%);
+}
+
+.login-logo {
+  width: 56px;
+  height: 56px;
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  margin: 0 auto 14px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.login-header h2 {
+  font-size: 20px;
+  font-weight: 700;
+  margin-bottom: 5px;
+}
+
+.login-header p {
+  font-size: 13px;
+  color: #dbeafe;
+}
+
+.login-body {
+  padding: 28px 26px;
+}
+
+.login-alert {
+  display: none;
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  color: var(--danger-text);
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+
+.password-input-wrapper {
+  position: relative;
+}
+
+.password-toggle-btn {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 4px;
+}
+
+.password-toggle-btn:hover {
+  color: var(--text-main);
+}
+
+.quick-demo-accounts {
+  background: var(--surface-subtle);
+  border: 1px dashed var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  margin-top: 20px;
+}
+
+.quick-demo-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.demo-buttons-row {
+  display: flex;
+  gap: 8px;
+}
+
+.demo-btn {
+  flex: 1;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  color: var(--primary-500);
+  cursor: pointer;
+  transition: var(--transition);
+  text-align: center;
+}
+
+.demo-btn:hover {
+  border-color: var(--primary-500);
+  background: var(--surface-hover);
+}
+
+/* Attendance Marking Controls */
+.mark-status-group {
+  display: inline-flex;
+  background: var(--surface-subtle);
+  padding: 3px;
+  border-radius: 30px;
+  gap: 4px;
+}
+
+.mark-btn {
+  border: none;
+  background: transparent;
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--text-muted);
+  transition: var(--transition);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mark-btn:hover {
+  color: var(--text-main);
+}
+
+.mark-btn * {
+  pointer-events: none;
+}
+
+.mark-btn.active-present {
+  background: var(--success-color);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(16, 185, 129, 0.4);
+}
+
+.mark-btn.active-absent {
+  background: var(--danger-color);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(239, 68, 68, 0.4);
+}
+
+.mark-btn.active-leave {
+  background: var(--leave-color);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(139, 92, 246, 0.4);
+}
+
+/* Student Dashboard */
+.student-dashboard-wrapper {
+  max-width: 1220px;
+  margin: 0 auto;
+  padding: 24px 20px;
+}
+
+.student-hero-banner {
+  background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);
+  border-radius: var(--radius-lg);
+  padding: 26px 30px;
+  color: #ffffff;
+  margin-bottom: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 20px;
+  box-shadow: 0 10px 24px rgba(37, 99, 235, 0.22);
+}
+
+.student-profile-info {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.student-avatar-lg {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.student-meta-details h2 {
+  font-size: 22px;
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+
+.student-meta-details p {
+  font-size: 13.5px;
+  color: #dbeafe;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.student-meta-pill {
+  background: rgba(255, 255, 255, 0.16);
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.student-status-indicator-box {
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(8px);
+  padding: 14px 22px;
+  border-radius: var(--radius-md);
+  text-align: right;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.student-status-indicator-box .big-pct {
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.eligibility-alert-card {
+  border-radius: var(--radius-md);
+  padding: 14px 18px;
+  margin-bottom: 22px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.eligibility-good {
+  background: var(--success-bg);
+  border: 1px solid var(--success-border);
+  color: var(--success-text);
+}
+
+.eligibility-warning {
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  color: var(--danger-text);
+}
+
+/* Settings & Theme Selector */
+.theme-options-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.theme-option-card {
+  border: 2px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  background: var(--card-bg);
+  color: var(--text-main);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 13px;
+  transition: var(--transition);
+}
+
+.theme-option-card.active {
+  border-color: var(--primary-600);
+  background: rgba(37, 99, 235, 0.08);
+  color: var(--primary-500);
+}
+
+@media (max-width: 700px) {
+  .portal-cards-grid,
+  .theme-options-grid {
+    grid-template-columns: 1fr;
+  }
+}

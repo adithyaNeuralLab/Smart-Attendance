@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script src="js/core/theme-init.js"></script>
+  <title>Dashboard | Smart Attendance Monitoring System</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎓</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <div class="app-container">
+    <aside class="sidebar" aria-label="Main navigation">
+      <div class="sidebar-header">
+        <div class="sidebar-logo-icon" aria-hidden="true"><i class="fas fa-graduation-cap"></i></div>
+        <div class="sidebar-brand">
+          <h1>Smart Attendance</h1>
+          <span>MongoDB Analytics</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-section-label">Main Menu</div>
+        <a href="dashboard.html" class="nav-item active"><i class="fas fa-chart-pie" aria-hidden="true"></i><span>Dashboard</span></a>
+        <a href="attendance.html" class="nav-item"><i class="fas fa-clipboard-check" aria-hidden="true"></i><span>Mark Attendance</span></a>
+        <a href="leaves.html" class="nav-item"><i class="fas fa-envelope-open-text" aria-hidden="true"></i><span>Leave Requests</span></a>
+
+        <div class="nav-section-label">Academic Management</div>
+        <a href="students.html" class="nav-item"><i class="fas fa-user-graduate" aria-hidden="true"></i><span>Students</span></a>
+        <a href="teachers.html" class="nav-item admin-only"><i class="fas fa-chalkboard-teacher" aria-hidden="true"></i><span>Teachers</span></a>
+        <a href="subjects.html" class="nav-item"><i class="fas fa-book-open" aria-hidden="true"></i><span>Subjects &amp; Classes</span></a>
+
+        <div class="nav-section-label">Monitoring &amp; Reports</div>
+        <a href="analytics.html" class="nav-item"><i class="fas fa-chart-line" aria-hidden="true"></i><span>Analytics</span></a>
+        <a href="low-attendance.html" class="nav-item">
+          <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+          <span>Low Attendance</span>
+          <span class="nav-badge" id="sidebarLowAlertCount">!</span>
+        </a>
+        <a href="reports.html" class="nav-item"><i class="fas fa-file-csv" aria-hidden="true"></i><span>Reports &amp; Export</span></a>
+
+        <div class="nav-section-label">System</div>
+        <a href="audit-logs.html" class="nav-item admin-only"><i class="fas fa-shield-halved" aria-hidden="true"></i><span>Audit Logs</span></a>
+        <a href="settings.html" class="nav-item"><i class="fas fa-cog" aria-hidden="true"></i><span>Settings</span></a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-profile-badge">
+          <div class="user-profile-meta">
+            <div class="user-avatar">US</div>
+            <div class="user-info">
+              <span class="user-name current-user-name">Loading...</span>
+              <span class="user-role current-user-role">Role</span>
+            </div>
+          </div>
+          <button type="button" class="logout-btn" id="sidebarLogoutBtn" title="Sign out" style="padding:6px 10px; font-size:12px;">
+            <i class="fas fa-sign-out-alt" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <div class="main-wrapper">
+      <header class="top-header">
+        <div class="header-left">
+          <button type="button" class="mobile-toggle" aria-label="Toggle navigation" aria-expanded="false">
+            <i class="fas fa-bars" aria-hidden="true"></i>
+          </button>
+          <div class="header-title-block">
+            <h2>Smart Attendance Monitoring System</h2>
+            <p>MongoDB-Based Attendance Management and Analytics</p>
+          </div>
+        </div>
+
+        <div class="header-right">
+          <div class="header-date-badge"><i class="far fa-calendar-alt" aria-hidden="true"></i><span>Today</span></div>
+          <button type="button" class="logout-btn" id="headerLogoutBtn" title="Sign out of teacher portal">
+            <i class="fas fa-sign-out-alt" aria-hidden="true"></i><span>Logout</span>
+          </button>
+        </div>
+      </header>
+
+      <main id="main-content" class="page-body">
+        <div class="page-header-row">
+          <div class="page-titles">
+            <h3>Overview Dashboard</h3>
+            <p>Real-time attendance intelligence, academic metrics, and performance charts</p>
+          </div>
+          <div class="page-actions">
+            <a href="reports.html" class="btn btn-secondary"><i class="fas fa-file-export" aria-hidden="true"></i> Reports</a>
+            <a href="attendance.html" class="btn btn-primary"><i class="fas fa-plus-circle" aria-hidden="true"></i> Mark Attendance</a>
+          </div>
+        </div>
+
+        <div class="stat-cards-grid">
+          <div class="stat-card">
+            <div class="stat-content">
+              <span class="stat-label">Total Students</span>
+              <span class="stat-value" id="cardTotalStudents">-</span>
+              <span class="stat-meta"><i class="fas fa-users" aria-hidden="true"></i> Enrolled students</span>
+            </div>
+            <div class="stat-icon-wrapper stat-icon-blue" aria-hidden="true"><i class="fas fa-user-graduate"></i></div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-content">
+              <span class="stat-label">Total Teachers</span>
+              <span class="stat-value" id="cardTotalTeachers">-</span>
+              <span class="stat-meta"><i class="fas fa-chalkboard" aria-hidden="true"></i> Department faculty</span>
+            </div>
+            <div class="stat-icon-wrapper stat-icon-purple" aria-hidden="true"><i class="fas fa-chalkboard-teacher"></i></div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-content">
+              <span class="stat-label">Classes / Subjects</span>
+              <span class="stat-value" id="cardTotalSubjects">-</span>
+              <span class="stat-meta"><i class="fas fa-book" aria-hidden="true"></i> Active curriculum</span>
+            </div>
+            <div class="stat-icon-wrapper stat-icon-amber" aria-hidden="true"><i class="fas fa-layer-group"></i></div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-content">
+              <span class="stat-label">Attendance Records</span>
+              <span class="stat-value" id="cardTotalRecords">-</span>
+              <span class="stat-meta"><i class="fas fa-database" aria-hidden="true"></i> Stored in MongoDB</span>
+            </div>
+            <div class="stat-icon-wrapper stat-icon-blue" aria-hidden="true"><i class="fas fa-check-double"></i></div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-content">
+              <span class="stat-label">Average Attendance</span>
+              <span class="stat-value" id="cardAvgAttendance">-%</span>
+              <span class="stat-meta"><i class="fas fa-chart-line" aria-hidden="true"></i> Institution average</span>
+            </div>
+            <div class="stat-icon-wrapper stat-icon-green" aria-hidden="true"><i class="fas fa-percent"></i></div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-content">
+              <span class="stat-label">Below 75% Alerts</span>
+              <span class="stat-value" id="cardLowAttendance" style="color:var(--danger-color);">-</span>
+              <span class="stat-meta"><i class="fas fa-triangle-exclamation" style="color:var(--danger-color);" aria-hidden="true"></i> Action required</span>
+            </div>
+            <div class="stat-icon-wrapper stat-icon-red" aria-hidden="true"><i class="fas fa-user-clock"></i></div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-content">
+              <span class="stat-label">Pending Leaves</span>
+              <span class="stat-value" id="cardPendingLeaves">-</span>
+              <span class="stat-meta"><a href="leaves.html">Review applications &rarr;</a></span>
+            </div>
+            <div class="stat-icon-wrapper stat-icon-purple" aria-hidden="true"><i class="fas fa-envelope-open-text"></i></div>
+          </div>
+        </div>
+
+        <div class="charts-grid">
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <div class="chart-card-title"><i class="fas fa-calendar-day" style="color:var(--primary-500);" aria-hidden="true"></i><span>Daily Attendance</span></div>
+              <span class="chart-card-subtitle">Present vs Absent by date</span>
+            </div>
+            <div class="chart-container"><canvas id="dailyAttendanceChart"></canvas></div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <div class="chart-card-title"><i class="fas fa-book-reader" style="color:var(--primary-500);" aria-hidden="true"></i><span>Subject-Wise Attendance</span></div>
+              <span class="chart-card-subtitle">Attendance % across subjects</span>
+            </div>
+            <div class="chart-container"><canvas id="subjectWiseChart"></canvas></div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <div class="chart-card-title"><i class="fas fa-chart-pie" style="color:var(--primary-500);" aria-hidden="true"></i><span>Attendance Distribution</span></div>
+              <span class="chart-card-subtitle">Student attendance tiers</span>
+            </div>
+            <div class="chart-container"><canvas id="attendanceDistributionChart"></canvas></div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <div class="chart-card-title"><i class="fas fa-chart-line" style="color:var(--primary-500);" aria-hidden="true"></i><span>Monthly Attendance Trend</span></div>
+              <span class="chart-card-subtitle">Historical progression</span>
+            </div>
+            <div class="chart-container"><canvas id="monthlyTrendChart"></canvas></div>
+          </div>
+        </div>
+
+        <div class="table-card">
+          <div class="table-card-header">
+            <div class="table-card-title"><i class="fas fa-clock-rotate-left" style="color:var(--primary-500);" aria-hidden="true"></i><span>Recent Attendance Sessions</span></div>
+            <a href="attendance.html" class="btn btn-secondary btn-sm">View All Sessions <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+          </div>
+
+          <div class="table-responsive" tabindex="0" role="region" aria-label="Recent attendance sessions">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Subject</th>
+                  <th>Class / Section</th>
+                  <th>Present</th>
+                  <th>Absent</th>
+                  <th>On Leave</th>
+                  <th>Marked By</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="recentSessionsTableBody">
+                <tr class="table-loading-row"><td colspan="8"><span class="spinner"></span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" role="region" aria-label="Notifications"></div>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="js/core/utils.js"></script>
+  <script src="js/core/theme.js"></script>
+  <script src="js/core/toast.js"></script>
+  <script src="js/core/modal.js"></script>
+  <script src="js/core/api.js"></script>
+  <script src="js/core/auth.js"></script>
+  <script src="js/pages/dashboard.js"></script>
+</body>
+</html>

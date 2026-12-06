@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
+  <link rel="manifest" href="/manifest.webmanifest">
   <script src="js/core/theme-init.js"></script>
   <title>Leave Requests | Smart Attendance Monitoring System</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎓</text></svg>">
@@ -85,7 +86,7 @@
           <div class="table-responsive" tabindex="0" role="region" aria-label="Student leave requests">
             <table class="data-table">
               <thead>
-                <tr><th>Student</th><th>Dates</th><th>Type</th><th>Subject</th><th>Reason</th><th>Status</th><th style="text-align:right;">Decision</th></tr>
+                <tr><th>Student</th><th>Dates</th><th>Type</th><th>Subject</th><th>Reason &amp; Doc</th><th>Stage / Status</th><th style="text-align:right;">Decision</th></tr>
               </thead>
               <tbody id="leavesTableBody"><tr class="table-loading-row"><td colspan="7"><span class="spinner"></span></td></tr></tbody>
             </table>
@@ -101,7 +102,10 @@
   <script src="js/core/toast.js"></script>
   <script src="js/core/modal.js"></script>
   <script src="js/core/api.js"></script>
+  <script src="js/core/nav.js"></script>
   <script src="js/core/auth.js"></script>
+  <script src="js/core/offline-sync.js"></script>
+  <script src="js/core/realtime.js"></script>
   <script src="js/pages/leaves.js"></script>
 </body>
 </html>

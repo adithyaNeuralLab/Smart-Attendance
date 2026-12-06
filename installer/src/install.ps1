@@ -9,7 +9,7 @@ $SourceDir = $PSScriptRoot
 $PayloadZip = Join-Path $SourceDir "app-payload.zip"
 
 Write-Host "=====================================================" -ForegroundColor Cyan
-Write-Host " Installing Smart Attendance Monitoring System v2.0.0" -ForegroundColor Cyan
+Write-Host " Installing Smart Attendance Monitoring System v3.0.0" -ForegroundColor Cyan
 Write-Host "=====================================================" -ForegroundColor Cyan
 Write-Host "Target directory: $InstallDir"
 

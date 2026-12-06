@@ -10,8 +10,10 @@ yarn-error.log*
 .env.*.local
 server/.env
 
-# Local Database Storage
+# Local Database Storage, Backups & Uploads
 .mongo_data/
+uploads/
+backups/
 data/
 *.db
 *.sqlite

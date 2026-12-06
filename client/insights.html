@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <script src="js/core/theme-init.js"></script>
+  <title>AI &amp; Institutional Insights | Smart Attendance</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎓</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" defer></script>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <div class="app-container">
+    <aside class="sidebar" aria-label="Main navigation">
+      <div class="sidebar-header"><div class="sidebar-logo-icon" aria-hidden="true"><i class="fas fa-graduation-cap"></i></div><div class="sidebar-brand"><h1>Smart Attendance</h1><span>Ecosystem v3.0</span></div></div>
+      <nav class="sidebar-nav"></nav>
+      <div class="sidebar-footer">
+        <div class="user-profile-badge">
+          <div class="user-profile-meta"><div class="user-avatar">US</div><div class="user-info"><span class="user-name current-user-name">User</span><span class="user-role current-user-role">Role</span></div></div>
+          <button type="button" class="logout-btn" id="sidebarLogoutBtn" title="Sign out" style="padding:6px 10px; font-size:12px;"><i class="fas fa-sign-out-alt" aria-hidden="true"></i></button>
+        </div>
+      </div>
+    </aside>
+
+    <div class="main-wrapper">
+      <header class="top-header">
+        <div class="header-left">
+          <button type="button" class="mobile-toggle" aria-label="Toggle navigation"><i class="fas fa-bars" aria-hidden="true"></i></button>
+          <div class="header-title-block"><h2>AI Predictions &amp; Institutional Insights</h2><p>Defaulter Forecasting, Engagement Risk, Anomaly Detection &amp; Comparative Analytics</p></div>
+        </div>
+        <div class="header-right">
+          <button type="button" class="btn btn-secondary btn-sm" id="exportInsightsCsvBtn"><i class="fas fa-download" aria-hidden="true"></i> Export Predictions CSV</button>
+          <button type="button" class="logout-btn" id="headerLogoutBtn"><i class="fas fa-sign-out-alt" aria-hidden="true"></i><span>Logout</span></button>
+        </div>
+      </header>
+
+      <main id="main-content" class="page-body">
+        <!-- Institutional Overview KPIs -->
+        <section class="kpi-grid" aria-label="Institutional overview KPIs" style="margin-bottom:24px;">
+          <div class="kpi-card primary">
+            <div class="kpi-top"><span class="kpi-label">Institutional Attendance</span><div class="kpi-icon"><i class="fas fa-chart-line" aria-hidden="true"></i></div></div>
+            <div class="kpi-value" id="insOverallPct">--%</div>
+            <div class="kpi-sub"><span id="insTotalSessions">0</span> sessions logged</div>
+          </div>
+          <div class="kpi-card danger">
+            <div class="kpi-top"><span class="kpi-label">Critical / High Risk</span><div class="kpi-icon"><i class="fas fa-user-shield" aria-hidden="true"></i></div></div>
+            <div class="kpi-value" id="insAtRiskCount">0</div>
+            <div class="kpi-sub"><span id="insCriticalCount">0</span> critical, <span id="insPredictedDefaulters">0</span> predicted &lt; threshold</div>
+          </div>
+          <div class="kpi-card warning">
+            <div class="kpi-top"><span class="kpi-label">Pattern Anomalies</span><div class="kpi-icon"><i class="fas fa-magnifying-glass-chart" aria-hidden="true"></i></div></div>
+            <div class="kpi-value" id="insAnomalyCount">0</div>
+            <div class="kpi-sub">Monday absences &amp; irregular bursts</div>
+          </div>
+          <div class="kpi-card success">
+            <div class="kpi-top"><span class="kpi-label">Signed Registers &amp; Leaves</span><div class="kpi-icon"><i class="fas fa-file-signature" aria-hidden="true"></i></div></div>
+            <div class="kpi-value" id="insSignedCount">0</div>
+            <div class="kpi-sub"><span id="insPendingLeaves">0</span> leaves pending approval</div>
+          </div>
+        </section>
+
+        <!-- Comparative Analytics Filters + Charts -->
+        <section class="filter-card" style="margin-bottom:24px;">
+          <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:12px; margin-bottom:16px;">
+            <div>
+              <h3 style="font-size:16px; font-weight:700;"><i class="fas fa-chart-column" style="color:var(--primary-500);" aria-hidden="true"></i> Multi-Dimensional Comparative Analytics</h3>
+              <p style="font-size:13px; color:var(--text-muted);">Department, Semester, Subject, Faculty &amp; Year-over-Year comparison</p>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end;">
+              <div class="form-group" style="margin:0;"><label for="cmpStartDate">From</label><input type="date" id="cmpStartDate" class="form-control"></div>
+              <div class="form-group" style="margin:0;"><label for="cmpEndDate">To</label><input type="date" id="cmpEndDate" class="form-control"></div>
+              <button type="button" id="applyCmpFilterBtn" class="btn btn-primary btn-sm">Apply Date Filter</button>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap:20px;">
+            <div style="background:var(--surface-subtle); padding:16px; border-radius:10px;">
+              <h4 style="font-size:14px; font-weight:700; margin-bottom:10px;">Department-Wise Attendance %</h4>
+              <div style="height:220px; position:relative;"><canvas id="deptChart"></canvas></div>
+            </div>
+            <div style="background:var(--surface-subtle); padding:16px; border-radius:10px;">
+              <h4 style="font-size:14px; font-weight:700; margin-bottom:10px;">Subject &amp; Faculty Performance</h4>
+              <div style="height:220px; position:relative;"><canvas id="subjectChart"></canvas></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- AI Defaulter Prediction & Engagement Risk Table -->
+        <div class="table-card" style="margin-bottom:24px;">
+          <div class="table-card-header" style="flex-wrap:wrap; gap:12px;">
+            <div class="table-card-title"><i class="fas fa-brain" style="color:var(--primary-500);" aria-hidden="true"></i><span>AI Attendance Prediction, Academic Risk &amp; Intervention Engine</span></div>
+            <div style="display:flex; gap:8px;">
+              <select id="predDeptFilter" class="form-control" style="width:auto; min-width:150px;" aria-label="Filter by department">
+                <option value="">All Departments</option>
+                <option value="Computer Science &amp; Engineering">Computer Science &amp; Engineering</option>
+                <option value="Information Science &amp; Engineering">Information Science &amp; Engineering</option>
+                <option value="Electronics">Electronics</option>
+                <option value="Mechanical">Mechanical</option>
+                <option value="Civil">Civil</option>
+              </select>
+              <select id="predRiskFilter" class="form-control" style="width:auto;" aria-label="Filter by risk category">
+                <option value="">All Risk Levels</option>
+                <option value="Critical Risk">Critical Risk</option>
+                <option value="High Risk">High Risk</option>
+                <option value="Watchlist">Watchlist</option>
+                <option value="Low Risk">Low Risk</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-responsive" tabindex="0" role="region" aria-label="AI attendance prediction table">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Student / USN</th>
+                  <th>Current %</th>
+                  <th>Projected %</th>
+                  <th>Internal Score</th>
+                  <th>Consecutive Abs.</th>
+                  <th>Risk Score</th>
+                  <th>AI Recommendations</th>
+                  <th style="text-align:right;">Counselling</th>
+                </tr>
+              </thead>
+              <tbody id="predictionsTableBody"><tr><td colspan="8" style="text-align:center; padding:24px;">Loading AI predictions...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Pattern Anomalies & Faculty/YoY Breakdown -->
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap:20px;">
+          <div class="table-card">
+            <div class="table-card-header"><div class="table-card-title"><i class="fas fa-radar" style="color:var(--warning-color);" aria-hidden="true"></i><span>Attendance Pattern &amp; Anomaly Alerts</span></div></div>
+            <div class="table-responsive" tabindex="0">
+              <table class="data-table">
+                <thead><tr><th>Type</th><th>Severity</th><th>Entity</th><th>Details</th></tr></thead>
+                <tbody id="anomaliesTableBody"><tr><td colspan="4" style="text-align:center; padding:20px;">Scanning patterns...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="table-card">
+            <div class="table-card-header"><div class="table-card-title"><i class="fas fa-chalkboard-user" style="color:var(--primary-500);" aria-hidden="true"></i><span>Faculty-Wise &amp; YoY Comparison</span></div></div>
+            <div class="table-responsive" tabindex="0">
+              <table class="data-table">
+                <thead><tr><th>Faculty / Cohort</th><th>Department</th><th>Sessions</th><th>Avg %</th></tr></thead>
+                <tbody id="facultyYoYBody"><tr><td colspan="4" style="text-align:center; padding:20px;">Loading analytics...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Counselling Note Modal -->
+  <dialog id="counsellingDialog" class="modal" closedby="any" aria-labelledby="counsellingTitle">
+    <div class="modal-header">
+      <h2 class="modal-title" id="counsellingTitle">Record Student Counselling &amp; Feedback</h2>
+      <button type="button" class="modal-close-btn" data-close-dialog="counsellingDialog" aria-label="Close"><i class="fas fa-times" aria-hidden="true"></i></button>
+    </div>
+    <form id="counsellingForm">
+      <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
+        <input type="hidden" id="counStudentId">
+        <div id="counStudentBanner" style="padding:10px 12px; background:var(--surface-subtle); border-radius:8px; font-weight:600; font-size:13px;"></div>
+        <div class="form-group">
+          <label for="counCategory">Intervention Category</label>
+          <select id="counCategory" class="form-control">
+            <option value="Counselling">Attendance Counselling</option>
+            <option value="Warning">Low-Attendance Warning</option>
+            <option value="Parent Call">Parent / Guardian Call</option>
+            <option value="Appreciation">Appreciation / Improvement</option>
+          </select>
+        </div>
+        <div class="form-group"><label for="counNotes">Discussion &amp; Remarks *</label><textarea id="counNotes" class="form-control" rows="3" required placeholder="Summary of student discussion and root causes..."></textarea></div>
+        <div class="form-group"><label for="counCommitment">Student Improvement Commitment</label><input type="text" id="counCommitment" class="form-control" placeholder="e.g., Will attend 100% of remaining labs"></div>
+        <div class="form-group"><label for="counFollowUp">Follow-Up Date</label><input type="date" id="counFollowUp" class="form-control"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-dialog="counsellingDialog">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Counselling Note</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast-container" class="toast-container" role="region" aria-label="Notifications"></div>
+  <script src="js/core/utils.js"></script>
+  <script src="js/core/theme.js"></script>
+  <script src="js/core/toast.js"></script>
+  <script src="js/core/modal.js"></script>
+  <script src="js/core/api.js"></script>
+  <script src="js/core/nav.js"></script>
+  <script src="js/core/auth.js"></script>
+  <script src="js/core/offline-sync.js"></script>
+  <script src="js/core/realtime.js"></script>
+  <script src="js/pages/insights.js"></script>
+</body>
+</html>

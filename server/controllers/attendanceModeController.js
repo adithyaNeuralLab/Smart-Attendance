@@ -1,0 +1,683 @@
+const QRCode = require('qrcode');
+const QrAttendanceToken = require('../models/QrAttendanceToken');
+const BiometricCheckin = require('../models/BiometricCheckin');
+const AttendanceCorrection = require('../models/AttendanceCorrection');
+const AttendanceSession = require('../models/AttendanceSession');
+const AttendanceRecord = require('../models/AttendanceRecord');
+const Subject = require('../models/Subject');
+const Student = require('../models/Student');
+const Campus = require('../models/Campus');
+const { isValidObjectId, isValidDateString, asCleanString, VALID_ATTENDANCE_STATUSES } = require('../middleware/validate');
+const { validateGeofence } = require('../utils/geoUtils');
+const { generateRandomToken, sha256Hex, buildRegisterSignature } = require('../utils/cryptoSecurity');
+const { ensureSubjectAccess, toDateString } = require('./attendanceController');
+const { recordAudit } = require('../utils/auditLogger');
+const { sendNotification } = require('../services/notificationService');
+const eventBus = require('../utils/eventBus');
+
+async function recalculateSessionCounts(sessionId) {
+  const counts = await AttendanceRecord.aggregate([
+    { $match: { sessionId } },
+    { $group: { _id: '$status', count: { $sum: 1 } } }
+  ]);
+  let present = 0;
+  let absent = 0;
+  let leave = 0;
+  let total = 0;
+  counts.forEach((c) => {
+    total += c.count;
+    if (c._id === 'Present') present = c.count;
+    else if (c._id === 'Absent') absent = c.count;
+    else if (c._id === 'Leave') leave = c.count;
+  });
+  await AttendanceSession.findByIdAndUpdate(sessionId, {
+    totalStudents: total,
+    presentCount: present,
+    absentCount: absent,
+    leaveCount: leave
+  });
+  return { total, present, absent, leave };
+}
+
+async function getOrCreateDailySession({ subject, dateString, userId, markingMode }) {
+  let session = await AttendanceSession.findOne({ subjectId: subject._id, dateString });
+  if (!session) {
+    session = await AttendanceSession.create({
+      subjectId: subject._id,
+      campusId: subject.campusId || null,
+      date: new Date(`${dateString}T09:00:00Z`),
+      dateString,
+      department: subject.department,
+      semester: subject.semester,
+      section: subject.section,
+      markedBy: userId,
+      markingMode,
+      remarks: `${markingMode} Attendance Session`
+    });
+  }
+  return session;
+}
+
+// 1. Dynamic QR Code Generation (Faculty)
+exports.generateQrSession = async (req, res, next) => {
+  try {
+    const {
+      subjectId,
+      date,
+      expiresInMinutes = 5,
+      requireGeofence = true,
+      lat,
+      lng,
+      radiusMeters,
+      requireBiometric = false
+    } = req.body;
+
+    if (!subjectId || !isValidObjectId(String(subjectId))) {
+      return res.status(400).json({ success: false, message: 'Valid subjectId is required.' });
+    }
+
+    const subject = await Subject.findById(subjectId);
+    if (!subject) return res.status(404).json({ success: false, message: 'Subject not found.' });
+
+    const dateString = toDateString(date || new Date());
+    if (!(await ensureSubjectAccess(req.user, subject, dateString))) {
+      return res.status(403).json({ success: false, message: 'Not authorized for this subject.' });
+    }
+
+    const campus = subject.campusId ? await Campus.findById(subject.campusId) : await Campus.findOne({ active: true });
+    const fence = {
+      lat: lat !== undefined && lat !== '' ? Number(lat) : campus?.geofence?.lat ?? 13.0306,
+      lng: lng !== undefined && lng !== '' ? Number(lng) : campus?.geofence?.lng ?? 77.5649,
+      radiusMeters:
+        radiusMeters !== undefined && radiusMeters !== ''
+          ? Math.min(10000, Math.max(20, Number(radiusMeters)))
+          : campus?.geofence?.radiusMeters ?? 500
+    };
+
+    const ttlMinutes = Math.min(60, Math.max(1, Number(expiresInMinutes) || 5));
+    const tokenId = `QR-${subject.subjectCode}-${generateRandomToken(10).toUpperCase()}`;
+    const expiresAt = new Date(Date.now() + ttlMinutes * 60 * 1000);
+
+    // Ensure session exists on that date
+    await getOrCreateDailySession({
+      subject,
+      dateString,
+      userId: req.user._id,
+      markingMode: requireGeofence ? 'GPS' : 'QR'
+    });
+
+    const qrDoc = await QrAttendanceToken.create({
+      tokenId,
+      subjectId: subject._id,
+      createdBy: req.user._id,
+      campusId: subject.campusId || null,
+      dateString,
+      expiresAt,
+      requireGeofence: Boolean(requireGeofence),
+      geofence: fence,
+      requireBiometric: Boolean(requireBiometric)
+    });
+
+    const qrDataUrl = await QRCode.toDataURL(tokenId, { width: 240, margin: 2 });
+
+    await recordAudit({
+      req,
+      action: 'QR_SESSION_GENERATED',
+      targetType: 'QrAttendanceToken',
+      targetId: qrDoc._id,
+      details: `Generated QR ${tokenId} for ${subject.subjectCode} (${ttlMinutes}m)`
+    });
+
+    res.status(201).json({
+      success: true,
+      data: {
+        tokenId,
+        qrDataUrl,
+        subjectCode: subject.subjectCode,
+        subjectName: subject.subjectName,
+        dateString,
+        expiresAt,
+        requireGeofence: qrDoc.requireGeofence,
+        geofence: qrDoc.geofence
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// 2. Student QR + GPS/Geofence Check-In
+exports.scanQrAttendance = async (req, res, next) => {
+  try {
+    const tokenId = asCleanString(req.body.tokenId, 120);
+    const { lat, lng } = req.body;
+
+    if (!tokenId) {
+      return res.status(400).json({ success: false, message: 'QR tokenId is required.' });
+    }
+
+    const qrDoc = await QrAttendanceToken.findOne({ tokenId, active: true }).populate('subjectId');
+    if (!qrDoc) {
+      return res.status(404).json({ success: false, message: 'Invalid or inactive QR code.' });
+    }
+    if (qrDoc.expiresAt < new Date()) {
+      return res.status(410).json({ success: false, message: 'This QR session has expired.' });
+    }
+
+    const subject = qrDoc.subjectId;
+    if (
+      req.user.department !== subject.department ||
+      Number(req.user.semester) !== Number(subject.semester) ||
+      req.user.section !== subject.section
+    ) {
+      return res.status(403).json({ success: false, message: 'You are not enrolled in this subject section.' });
+    }
+
+    if (qrDoc.usedByStudents.some((id) => String(id) === String(req.user.id))) {
+      return res.status(409).json({ success: false, message: 'Duplicate scan prevented: attendance already marked.' });
+    }
+
+    let geoResult = { valid: true, distanceMeters: 0 };
+    if (qrDoc.requireGeofence) {
+      geoResult = validateGeofence(lat, lng, qrDoc.geofence);
+      if (!geoResult.valid) {
+        return res.status(403).json({ success: false, message: geoResult.reason, distanceMeters: geoResult.distanceMeters });
+      }
+    }
+
+    const session = await getOrCreateDailySession({
+      subject,
+      dateString: qrDoc.dateString,
+      userId: qrDoc.createdBy,
+      markingMode: qrDoc.requireGeofence ? 'GPS' : 'QR'
+    });
+
+    await AttendanceRecord.findOneAndUpdate(
+      { sessionId: session._id, studentId: req.user.id },
+      {
+        $set: {
+          subjectId: subject._id,
+          date: session.date,
+          dateString: qrDoc.dateString,
+          status: 'Present',
+          markingMethod: qrDoc.requireGeofence ? 'GPS' : 'QR',
+          geoLocation: {
+            lat: lat !== undefined ? Number(lat) : null,
+            lng: lng !== undefined ? Number(lng) : null,
+            distanceMeters: geoResult.distanceMeters
+          },
+          remarks: `QR Verified (${geoResult.distanceMeters ?? 0}m)`,
+          markedAt: new Date()
+        }
+      },
+      { upsert: true, runValidators: true }
+    );
+
+    qrDoc.usedByStudents.push(req.user.id);
+    await qrDoc.save();
+
+    const counts = await recalculateSessionCounts(session._id);
+    eventBus.broadcast('attendance_updated', {
+      sessionId: session._id,
+      subjectCode: subject.subjectCode,
+      dateString: qrDoc.dateString,
+      ...counts
+    });
+
+    res.status(200).json({
+      success: true,
+      message: `Attendance marked Present for ${subject.subjectCode} (${qrDoc.dateString}).`,
+      distanceMeters: geoResult.distanceMeters
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// 3. NFC / RFID Smart ID Tap Check-In
+exports.rfidTapCheckin = async (req, res, next) => {
+  try {
+    const rfidUid = asCleanString(req.body.rfidUid, 60).toUpperCase();
+    const { subjectId, date } = req.body;
+
+    if (!rfidUid || !subjectId || !isValidObjectId(String(subjectId))) {
+      return res.status(400).json({ success: false, message: 'Valid rfidUid and subjectId are required.' });
+    }
+
+    const subject = await Subject.findById(subjectId);
+    if (!subject) return res.status(404).json({ success: false, message: 'Subject not found.' });
+
+    const dateString = toDateString(date || new Date());
+    if (!(await ensureSubjectAccess(req.user, subject, dateString))) {
+      return res.status(403).json({ success: false, message: 'Not authorized for this subject.' });
+    }
+
+    const student = await Student.findOne({ rfidUid });
+    if (!student) {
+      return res.status(404).json({ success: false, message: `No student registered with Smart Card UID '${rfidUid}'.` });
+    }
+
+    const session = await getOrCreateDailySession({
+      subject,
+      dateString,
+      userId: req.user._id,
+      markingMode: 'RFID'
+    });
+
+    await AttendanceRecord.findOneAndUpdate(
+      { sessionId: session._id, studentId: student._id },
+      {
+        $set: {
+          subjectId: subject._id,
+          date: session.date,
+          dateString,
+          status: 'Present',
+          markingMethod: 'RFID',
+          remarks: `RFID/NFC Tap (${rfidUid})`,
+          markedAt: new Date()
+        }
+      },
+      { upsert: true, runValidators: true }
+    );
+
+    const counts = await recalculateSessionCounts(session._id);
+    eventBus.broadcast('attendance_updated', { sessionId: session._id, subjectCode: subject.subjectCode, dateString, ...counts });
+
+    res.status(200).json({
+      success: true,
+      message: `Smart ID tap recorded: ${student.name} (${student.usn}) marked Present.`,
+      student: { name: student.name, usn: student.usn, rfidUid }
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// 4. Biometric & Face Recognition Check-in (Consent + Faculty Verification)
+exports.updateBiometricConsent = async (req, res, next) => {
+  try {
+    const consented = Boolean(req.body.consented);
+    const method = consented ? asCleanString(req.body.method, 20) || 'Face' : 'None';
+    const descriptorSample = asCleanString(req.body.descriptorSample || 'consent-template', 200);
+
+    const student = await Student.findByIdAndUpdate(
+      req.user.id,
+      {
+        biometricConsent: {
+          consented,
+          consentedAt: consented ? new Date() : null,
+          method: ['Face', 'WebAuthn', 'None'].includes(method) ? method : 'Face',
+          faceDescriptorHash: consented ? sha256Hex(descriptorSample) : ''
+        }
+      },
+      { new: true }
+    );
+
+    res.status(200).json({
+      success: true,
+      message: consented ? 'Biometric consent enabled.' : 'Biometric consent revoked and template erased.',
+      biometricConsent: student.biometricConsent
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.submitBiometricCheckin = async (req, res, next) => {
+  try {
+    const { subjectId, date, mode = 'Face', confidenceScore = 96, snapshotNote = '' } = req.body;
+    if (!subjectId || !isValidObjectId(String(subjectId))) {
+      return res.status(400).json({ success: false, message: 'Valid subjectId is required.' });
+    }
+
+    const student = await Student.findById(req.user.id);
+    if (!student || !student.biometricConsent?.consented) {
+      return res.status(403).json({
+        success: false,
+        message: 'Biometric consent must be granted before using Face/Biometric attendance mode.'
+      });
+    }
+
+    const dateString = toDateString(date || new Date());
+    const checkin = await BiometricCheckin.create({
+      studentId: student._id,
+      subjectId,
+      dateString,
+      mode: mode === 'WebAuthn' ? 'WebAuthn' : 'Face',
+      confidenceScore: Math.min(100, Math.max(0, Number(confidenceScore) || 95)),
+      consentVerified: true,
+      snapshotDigest: sha256Hex(`${student.usn}:${dateString}:${snapshotNote}`),
+      status: 'Pending',
+      remarks: asCleanString(snapshotNote, 200)
+    });
+
+    res.status(201).json({
+      success: true,
+      message: 'Biometric check-in queued for faculty verification.',
+      data: checkin
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.getBiometricQueue = async (req, res, next) => {
+  try {
+    const items = await BiometricCheckin.find()
+      .populate('studentId', 'name usn department semester section')
+      .populate('subjectId', 'subjectCode subjectName')
+      .sort({ createdAt: -1 })
+      .limit(100);
+    res.status(200).json({ success: true, data: items });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.verifyBiometricCheckin = async (req, res, next) => {
+  try {
+    const { status } = req.body;
+    if (!['Verified', 'Rejected'].includes(status)) {
+      return res.status(400).json({ success: false, message: 'Status must be Verified or Rejected.' });
+    }
+
+    const item = await BiometricCheckin.findById(req.params.id).populate('subjectId');
+    if (!item) return res.status(404).json({ success: false, message: 'Check-in record not found.' });
+
+    item.status = status;
+    item.verifiedBy = req.user._id;
+    await item.save();
+
+    if (status === 'Verified' && item.subjectId) {
+      const session = await getOrCreateDailySession({
+        subject: item.subjectId,
+        dateString: item.dateString,
+        userId: req.user._id,
+        markingMode: 'Biometric'
+      });
+
+      await AttendanceRecord.findOneAndUpdate(
+        { sessionId: session._id, studentId: item.studentId },
+        {
+          $set: {
+            subjectId: item.subjectId._id,
+            date: session.date,
+            dateString: item.dateString,
+            status: 'Present',
+            markingMethod: 'Biometric',
+            remarks: `Biometric ${item.mode} verified (${item.confidenceScore}%)`,
+            markedAt: new Date()
+          }
+        },
+        { upsert: true, runValidators: true }
+      );
+      await recalculateSessionCounts(session._id);
+    }
+
+    res.status(200).json({ success: true, message: `Biometric check-in ${status.toLowerCase()}.`, data: item });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// 5. Offline Attendance Synchronization with Conflict Detection
+exports.syncOfflineSessions = async (req, res, next) => {
+  try {
+    const { sessions = [] } = req.body;
+    if (!Array.isArray(sessions) || sessions.length === 0) {
+      return res.status(400).json({ success: false, message: 'Provide an array of offline sessions to sync.' });
+    }
+
+    const synced = [];
+    const conflicts = [];
+    const errors = [];
+
+    for (const item of sessions) {
+      try {
+        const { clientSyncId, subjectId, date, records, remarks, overwriteOnConflict = false } = item;
+        if (!subjectId || !isValidObjectId(String(subjectId)) || !Array.isArray(records)) {
+          errors.push({ clientSyncId, message: 'Invalid subjectId or records.' });
+          continue;
+        }
+        const subject = await Subject.findById(subjectId);
+        if (!subject) {
+          errors.push({ clientSyncId, message: 'Subject not found.' });
+          continue;
+        }
+        const dateString = toDateString(date);
+        if (!(await ensureSubjectAccess(req.user, subject, dateString))) {
+          errors.push({ clientSyncId, message: 'Not authorized for subject.' });
+          continue;
+        }
+
+        const existing = await AttendanceSession.findOne({ subjectId: subject._id, dateString });
+        if (existing && existing.clientSyncId !== clientSyncId && !overwriteOnConflict) {
+          conflicts.push({
+            clientSyncId,
+            subjectCode: subject.subjectCode,
+            dateString,
+            serverUpdatedAt: existing.updatedAt,
+            message: 'Session already exists on server for this date.'
+          });
+          continue;
+        }
+
+        const session =
+          existing ||
+          new AttendanceSession({
+            subjectId: subject._id,
+            campusId: subject.campusId || null,
+            date: new Date(`${dateString}T09:00:00Z`),
+            dateString,
+            department: subject.department,
+            semester: subject.semester,
+            section: subject.section,
+            markedBy: req.user._id,
+            markingMode: 'OfflineSync',
+            clientSyncId: asCleanString(clientSyncId || '', 80),
+            remarks: asCleanString(remarks || 'Synced from offline mode', 300)
+          });
+
+        session.clientSyncId = asCleanString(clientSyncId || '', 80);
+        session.markedBy = req.user._id;
+        await session.save();
+
+        for (const rec of records) {
+          if (!isValidObjectId(String(rec.studentId)) || !VALID_ATTENDANCE_STATUSES.has(rec.status)) continue;
+          await AttendanceRecord.findOneAndUpdate(
+            { sessionId: session._id, studentId: rec.studentId },
+            {
+              $set: {
+                subjectId: subject._id,
+                date: session.date,
+                dateString,
+                status: rec.status,
+                markingMethod: 'OfflineSync',
+                remarks: asCleanString(rec.remarks || '', 200),
+                markedAt: new Date()
+              }
+            },
+            { upsert: true, runValidators: true }
+          );
+        }
+
+        await recalculateSessionCounts(session._id);
+        synced.push({ clientSyncId, sessionId: session._id, subjectCode: subject.subjectCode, dateString });
+      } catch (e) {
+        errors.push({ clientSyncId: item?.clientSyncId, message: e.message });
+      }
+    }
+
+    res.status(200).json({
+      success: true,
+      message: `Synced ${synced.length} session(s). ${conflicts.length} conflict(s).`,
+      synced,
+      conflicts,
+      errors
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// 6. Digital Attendance Register Signing (Faculty & HoD)
+exports.signAttendanceRegister = async (req, res, next) => {
+  try {
+    const session = await AttendanceSession.findById(req.params.id).populate('subjectId', 'subjectCode');
+    if (!session) return res.status(404).json({ success: false, message: 'Attendance session not found.' });
+
+    const roleType = req.user.role === 'hod' || req.user.role === 'admin' ? 'hod' : 'faculty';
+    const signatureHash = buildRegisterSignature({
+      sessionId: session._id,
+      subjectId: session.subjectId._id,
+      dateString: session.dateString,
+      presentCount: session.presentCount,
+      absentCount: session.absentCount,
+      leaveCount: session.leaveCount,
+      signerId: req.user._id,
+      role: roleType
+    });
+
+    if (roleType === 'hod' && req.body.asHod !== false) {
+      session.signedByHod = {
+        userId: req.user._id,
+        name: req.user.name,
+        signedAt: new Date(),
+        signatureHash
+      };
+    } else {
+      session.signedByFaculty = {
+        userId: req.user._id,
+        name: req.user.name,
+        signedAt: new Date(),
+        signatureHash
+      };
+    }
+
+    await session.save();
+    await recordAudit({
+      req,
+      action: 'REGISTER_DIGITALLY_SIGNED',
+      targetType: 'AttendanceSession',
+      targetId: session._id,
+      details: `${req.user.name} (${roleType}) signed ${session.subjectId.subjectCode} (${session.dateString})`
+    });
+
+    res.status(200).json({
+      success: true,
+      message: `Register digitally signed (${signatureHash.slice(0, 12)}...).`,
+      data: session
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// 7. Attendance Correction Request & Approval Workflow
+exports.requestCorrection = async (req, res, next) => {
+  try {
+    const { recordId, requestedStatus, reason } = req.body;
+    if (!recordId || !isValidObjectId(String(recordId)) || !VALID_ATTENDANCE_STATUSES.has(requestedStatus)) {
+      return res.status(400).json({ success: false, message: 'Valid recordId and requestedStatus are required.' });
+    }
+    const cleanReason = asCleanString(reason, 500);
+    if (cleanReason.length < 5) {
+      return res.status(400).json({ success: false, message: 'Provide a clear reason (at least 5 characters).' });
+    }
+
+    const record = await AttendanceRecord.findOne({ _id: recordId, studentId: req.user.id });
+    if (!record) return res.status(404).json({ success: false, message: 'Attendance record not found.' });
+
+    const existingPending = await AttendanceCorrection.findOne({ recordId: record._id, status: 'Pending' });
+    if (existingPending) {
+      return res.status(400).json({ success: false, message: 'A pending correction request already exists for this record.' });
+    }
+
+    const correction = await AttendanceCorrection.create({
+      studentId: req.user.id,
+      sessionId: record.sessionId,
+      recordId: record._id,
+      subjectId: record.subjectId,
+      dateString: record.dateString,
+      currentStatus: record.status,
+      requestedStatus,
+      reason: cleanReason
+    });
+
+    res.status(201).json({ success: true, message: 'Correction request submitted to faculty.', data: correction });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.getCorrections = async (req, res, next) => {
+  try {
+    const query = req.user.role === 'student' ? { studentId: req.user.id } : {};
+    if (req.query.status && ['Pending', 'Approved', 'Rejected'].includes(req.query.status)) {
+      query.status = req.query.status;
+    }
+
+    const items = await AttendanceCorrection.find(query)
+      .populate('studentId', 'name usn department semester section')
+      .populate('subjectId', 'subjectCode subjectName')
+      .populate('reviewedBy', 'name role')
+      .sort({ createdAt: -1 })
+      .limit(150);
+
+    res.status(200).json({ success: true, data: items });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.reviewCorrection = async (req, res, next) => {
+  try {
+    const { status, reviewRemarks } = req.body;
+    if (!['Approved', 'Rejected'].includes(status)) {
+      return res.status(400).json({ success: false, message: 'Review status must be Approved or Rejected.' });
+    }
+
+    const corr = await AttendanceCorrection.findById(req.params.id).populate('studentId', 'name usn email');
+    if (!corr) return res.status(404).json({ success: false, message: 'Correction request not found.' });
+
+    corr.status = status;
+    corr.reviewedBy = req.user._id;
+    corr.reviewRemarks = asCleanString(reviewRemarks || '', 300);
+    corr.reviewedAt = new Date();
+    await corr.save();
+
+    if (status === 'Approved') {
+      const record = await AttendanceRecord.findById(corr.recordId);
+      if (record) {
+        record.changeHistory.push({
+          previousStatus: record.status,
+          newStatus: corr.requestedStatus,
+          changedBy: req.user._id,
+          changedByName: req.user.name,
+          reason: `Correction approved: ${corr.reason}`,
+          changedAt: new Date()
+        });
+        record.status = corr.requestedStatus;
+        await record.save();
+        await recalculateSessionCounts(record.sessionId);
+      }
+    }
+
+    if (corr.studentId) {
+      await sendNotification({
+        recipientId: corr.studentId._id,
+        recipientRole: 'student',
+        recipientName: corr.studentId.name,
+        recipientContact: corr.studentId.email,
+        channels: ['inApp', 'email'],
+        category: 'Correction',
+        title: `Attendance Correction ${status}`,
+        message: `Your correction request for ${corr.dateString} was ${status}.`
+      });
+    }
+
+    res.status(200).json({ success: true, message: `Correction ${status.toLowerCase()}.`, data: corr });
+  } catch (err) {
+    next(err);
+  }
+};

@@ -10,9 +10,9 @@ function calculatePercentage(present = 0, absent = 0) {
   return Number(((Number(present) / eligible) * 100).toFixed(2));
 }
 
-function getAttendanceStatus(percentage) {
+function getAttendanceStatus(percentage, thresholdPct = 75) {
   if (percentage >= 90) return 'Excellent';
-  if (percentage >= 75) return 'Good';
+  if (percentage >= thresholdPct) return 'Good';
   return 'Low Attendance';
 }
 

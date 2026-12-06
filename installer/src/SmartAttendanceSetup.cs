@@ -9,7 +9,7 @@ namespace SmartAttendanceSetup
     {
         static int Main(string[] args)
         {
-            Console.Title = "Smart Attendance Monitoring System v2.0.0 - Setup";
+            Console.Title = "Smart Attendance Monitoring System v3.0.0 - Setup";
             bool quiet = false;
             foreach (string a in args)
             {
@@ -27,7 +27,7 @@ namespace SmartAttendanceSetup
 
             Console.ForegroundColor = ConsoleColor.Cyan;
             Console.WriteLine("==========================================================");
-            Console.WriteLine("  Smart Attendance Monitoring System v2.0.0 - Installer");
+            Console.WriteLine("  Smart Attendance Monitoring System v3.0.0 - Installer");
             Console.WriteLine("==========================================================");
             Console.ResetColor();
             Console.WriteLine("Install location: " + installDir);

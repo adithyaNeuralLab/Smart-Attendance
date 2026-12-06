@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <script src="js/core/theme-init.js"></script>
+  <title>QR, GPS, RFID, Biometric &amp; Corrections | Smart Attendance</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎓</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <div class="app-container">
+    <aside class="sidebar" aria-label="Main navigation">
+      <div class="sidebar-header"><div class="sidebar-logo-icon" aria-hidden="true"><i class="fas fa-graduation-cap"></i></div><div class="sidebar-brand"><h1>Smart Attendance</h1><span>Ecosystem v3.0</span></div></div>
+      <nav class="sidebar-nav"></nav>
+      <div class="sidebar-footer">
+        <div class="user-profile-badge">
+          <div class="user-profile-meta"><div class="user-avatar">US</div><div class="user-info"><span class="user-name current-user-name">User</span><span class="user-role current-user-role">Role</span></div></div>
+          <button type="button" class="logout-btn" id="sidebarLogoutBtn" title="Sign out" style="padding:6px 10px; font-size:12px;"><i class="fas fa-sign-out-alt" aria-hidden="true"></i></button>
+        </div>
+      </div>
+    </aside>
+
+    <div class="main-wrapper">
+      <header class="top-header">
+        <div class="header-left">
+          <button type="button" class="mobile-toggle" aria-label="Toggle navigation"><i class="fas fa-bars" aria-hidden="true"></i></button>
+          <div class="header-title-block"><h2>Smart Attendance Modes &amp; Workflows</h2><p>Dynamic QR + GPS Geofencing, NFC/RFID Tap, Biometric Verification, Corrections &amp; Register Signing</p></div>
+        </div>
+        <div class="header-right">
+          <div class="header-date-badge"><i class="far fa-calendar-alt" aria-hidden="true"></i><span>Today</span></div>
+          <button type="button" class="logout-btn" id="headerLogoutBtn"><i class="fas fa-sign-out-alt" aria-hidden="true"></i><span>Logout</span></button>
+        </div>
+      </header>
+
+      <main id="main-content" class="page-body">
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap:20px; margin-bottom:24px;">
+          <!-- Dynamic QR + Geofence Generator -->
+          <section class="filter-card">
+            <h3 style="font-size:16px; font-weight:700; margin-bottom:10px;"><i class="fas fa-qrcode" style="color:var(--primary-500);" aria-hidden="true"></i> Dynamic QR + GPS Geofence</h3>
+            <form id="qrGenForm" style="display:flex; flex-direction:column; gap:12px;">
+              <div class="form-group"><label for="qrSubjectSelect">Subject *</label><select id="qrSubjectSelect" class="form-control" required></select></div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                <div class="form-group"><label for="qrExpiryMins">Expiry (minutes)</label><input type="number" id="qrExpiryMins" class="form-control" value="5" min="1" max="60"></div>
+                <div class="form-group"><label for="qrRadiusMeters">Geofence Radius (m)</label><input type="number" id="qrRadiusMeters" class="form-control" value="500" min="20" max="10000"></div>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                <div class="form-group"><label for="qrLat">Campus Lat</label><input type="number" step="any" id="qrLat" class="form-control" value="13.0306"></div>
+                <div class="form-group"><label for="qrLng">Campus Lng</label><input type="number" step="any" id="qrLng" class="form-control" value="77.5649"></div>
+              </div>
+              <label style="display:flex; align-items:center; gap:8px; font-size:13px;"><input type="checkbox" id="qrRequireGeo" checked> Enforce GPS Geofencing</label>
+              <button type="submit" class="btn btn-primary"><i class="fas fa-qrcode" aria-hidden="true"></i> Generate Dynamic QR Session</button>
+            </form>
+            <div id="qrPreviewBox" style="display:none; margin-top:16px; text-align:center; padding:14px; background:var(--surface-subtle); border-radius:10px;">
+              <img id="qrCodeImage" alt="Attendance QR Code" style="width:180px; height:180px; border-radius:8px; background:#fff; padding:6px;">
+              <div style="margin-top:8px; font-family:monospace; font-weight:700;" id="qrTokenText"></div>
+              <small id="qrExpiryText" style="color:var(--text-muted);"></small>
+            </div>
+          </section>
+
+          <!-- NFC / RFID Tap Terminal -->
+          <section class="filter-card">
+            <h3 style="font-size:16px; font-weight:700; margin-bottom:10px;"><i class="fas fa-id-badge" style="color:var(--success-color);" aria-hidden="true"></i> NFC / RFID Smart ID Terminal</h3>
+            <p style="font-size:13px; color:var(--text-muted); margin-bottom:12px;">Tap student smart ID card (e.g. <code>RFID-1MS21CS001</code>) to mark Present instantly.</p>
+            <form id="rfidTapForm" style="display:flex; flex-direction:column; gap:12px;">
+              <div class="form-group"><label for="rfidSubjectSelect">Subject *</label><select id="rfidSubjectSelect" class="form-control" required></select></div>
+              <div class="form-group"><label for="rfidUidInput">Smart Card / RFID UID *</label><input type="text" id="rfidUidInput" class="form-control" placeholder="RFID-1MS21CS001" required style="text-transform:uppercase;"></div>
+              <button type="submit" class="btn btn-success"><i class="fas fa-wifi" aria-hidden="true"></i> Record Card Tap</button>
+            </form>
+            <div id="rfidLastTap" style="margin-top:14px; font-size:13px; color:var(--text-muted);"></div>
+          </section>
+        </div>
+
+        <!-- Biometric Verification Queue -->
+        <div class="table-card" style="margin-bottom:24px;">
+          <div class="table-card-header">
+            <div class="table-card-title"><i class="fas fa-face-smile" style="color:var(--primary-500);" aria-hidden="true"></i><span>Biometric / Face Check-In Verification Queue</span></div>
+          </div>
+          <div class="table-responsive" tabindex="0" role="region" aria-label="Biometric verification queue">
+            <table class="data-table">
+              <thead><tr><th>Student</th><th>Subject</th><th>Date</th><th>Mode</th><th>Confidence</th><th>Status</th><th style="text-align:right;">Action</th></tr></thead>
+              <tbody id="biometricQueueBody"><tr><td colspan="7" style="text-align:center; padding:20px;">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Attendance Correction Requests -->
+        <div class="table-card" style="margin-bottom:24px;">
+          <div class="table-card-header">
+            <div class="table-card-title"><i class="fas fa-pen-to-square" style="color:var(--warning-color);" aria-hidden="true"></i><span>Attendance Correction Workflows</span></div>
+          </div>
+          <div class="table-responsive" tabindex="0" role="region" aria-label="Attendance correction requests">
+            <table class="data-table">
+              <thead><tr><th>Student</th><th>Subject / Date</th><th>Change</th><th>Reason</th><th>Status</th><th style="text-align:right;">Review</th></tr></thead>
+              <tbody id="correctionsBody"><tr><td colspan="6" style="text-align:center; padding:20px;">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Digital Register Signing -->
+        <div class="table-card">
+          <div class="table-card-header">
+            <div class="table-card-title"><i class="fas fa-file-signature" style="color:var(--primary-500);" aria-hidden="true"></i><span>Digital Attendance Register Signing</span></div>
+          </div>
+          <div class="table-responsive" tabindex="0" role="region" aria-label="Digital register signing">
+            <table class="data-table">
+              <thead><tr><th>Date</th><th>Subject</th><th>Counts (P/A/L)</th><th>Faculty Signature</th><th>HoD Signature</th><th style="text-align:right;">Action</th></tr></thead>
+              <tbody id="signingSessionsBody"><tr><td colspan="6" style="text-align:center; padding:20px;">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" role="region" aria-label="Notifications"></div>
+  <script src="js/core/utils.js"></script>
+  <script src="js/core/theme.js"></script>
+  <script src="js/core/toast.js"></script>
+  <script src="js/core/modal.js"></script>
+  <script src="js/core/api.js"></script>
+  <script src="js/core/nav.js"></script>
+  <script src="js/core/auth.js"></script>
+  <script src="js/core/offline-sync.js"></script>
+  <script src="js/core/realtime.js"></script>
+  <script src="js/pages/smart-modes.js"></script>
+</body>
+</html>

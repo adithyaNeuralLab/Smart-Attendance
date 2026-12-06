@@ -5,9 +5,11 @@ document.addEventListener('DOMContentLoaded', () => {
   if (urlParams.get('logout') === 'true' || urlParams.get('signout') === 'true') {
     try {
       const savedTheme = localStorage.getItem('color-scheme');
+      const savedQueue = localStorage.getItem('offlineAttendanceQueue_v3');
       localStorage.clear();
       sessionStorage.clear();
       if (savedTheme) localStorage.setItem('color-scheme', savedTheme);
+      if (savedQueue) localStorage.setItem('offlineAttendanceQueue_v3', savedQueue);
     } catch (e) {}
   }
 
@@ -15,7 +17,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const isLoginPage =
     path.endsWith('login.html') ||
     path.endsWith('student-login.html') ||
-    path.endsWith('teacher-login.html');
+    path.endsWith('teacher-login.html') ||
+    path.endsWith('parent-login.html');
 
   if (isLoginPage && (urlParams.get('logout') === 'true' || urlParams.get('signout') === 'true')) {
     return;
@@ -24,9 +27,15 @@ document.addEventListener('DOMContentLoaded', () => {
   const token = getToken();
   const user = getUser();
 
+  const homeForRole = (role) => {
+    if (role === 'student') return 'student-dashboard.html';
+    if (role === 'parent') return 'parent-dashboard.html';
+    return 'dashboard.html';
+  };
+
   if (isLoginPage) {
     if (token && user) {
-      window.location.href = user.role === 'student' ? 'student-dashboard.html' : 'dashboard.html';
+      window.location.href = homeForRole(user.role);
     }
     return;
   }
@@ -41,8 +50,18 @@ document.addEventListener('DOMContentLoaded', () => {
     return;
   }
 
+  if (user.role === 'parent' && !path.endsWith('parent-dashboard.html') && !path.endsWith('settings.html')) {
+    window.location.href = 'parent-dashboard.html';
+    return;
+  }
+
   if (user.role !== 'student' && path.endsWith('student-dashboard.html')) {
-    window.location.href = 'dashboard.html';
+    window.location.href = homeForRole(user.role);
+    return;
+  }
+
+  if (user.role !== 'parent' && path.endsWith('parent-dashboard.html')) {
+    window.location.href = homeForRole(user.role);
     return;
   }
 
@@ -62,13 +81,18 @@ function updateUserUI(user) {
     el.textContent = user.name || 'User';
   });
 
+  const roleLabels = {
+    admin: 'Administrator',
+    hod: 'Head of Department',
+    coordinator: 'Class Coordinator',
+    teacher: 'Faculty / Teacher',
+    staff: 'Office Staff',
+    student: 'Student',
+    parent: 'Parent / Guardian'
+  };
+
   document.querySelectorAll('.current-user-role').forEach((el) => {
-    el.textContent =
-      user.role === 'admin'
-        ? 'Administrator'
-        : user.role === 'teacher'
-        ? 'Faculty / Teacher'
-        : 'Student';
+    el.textContent = roleLabels[user.role] || user.role || 'User';
   });
 
   document.querySelectorAll('.user-avatar').forEach((el) => {
@@ -82,7 +106,7 @@ function applyRolePermissions(user) {
       el.style.display = 'none';
     });
   }
-  if (user.role === 'student') {
+  if (user.role === 'student' || user.role === 'parent') {
     document.querySelectorAll('.staff-only').forEach((el) => {
       el.style.display = 'none';
     });
@@ -159,11 +183,13 @@ async function handleLogout(e) {
 
   try {
     const savedTheme = localStorage.getItem('color-scheme');
+    const savedQueue = localStorage.getItem('offlineAttendanceQueue_v3');
     removeToken();
     removeUser();
     localStorage.clear();
     sessionStorage.clear();
     if (savedTheme) localStorage.setItem('color-scheme', savedTheme);
+    if (savedQueue) localStorage.setItem('offlineAttendanceQueue_v3', savedQueue);
   } catch (err) {}
 
   window.location.href = 'login.html?logout=true';

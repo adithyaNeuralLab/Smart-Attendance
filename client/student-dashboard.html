@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
+  <link rel="manifest" href="/manifest.webmanifest">
   <script src="js/core/theme-init.js"></script>
   <title>Student Dashboard | Smart Attendance Monitoring System</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎓</text></svg>">
@@ -68,6 +69,48 @@
       </div>
 
       <div id="eligibilityNoticeBox" class="eligibility-alert-card eligibility-good" style="display:none;" role="status"></div>
+
+      <!-- AI Attendance Trajectory & Leave Balances Banner -->
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap:16px; margin-bottom:20px;">
+        <section class="filter-card" id="aiPredictionCard">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <strong style="font-size:14px;"><i class="fas fa-brain" style="color:var(--primary-500);" aria-hidden="true"></i> AI Attendance Trajectory</strong>
+            <span class="badge badge-info" id="aiRiskBadge">Analysing...</span>
+          </div>
+          <div style="font-size:13px;" id="aiPredictionDetails">Loading projected attendance insights...</div>
+        </section>
+
+        <section class="filter-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <strong style="font-size:14px;"><i class="fas fa-qrcode" style="color:var(--success-color);" aria-hidden="true"></i> Quick QR + GPS Check-In</strong>
+            <button type="button" id="detectGpsBtn" class="btn btn-secondary btn-sm" style="padding:4px 8px; font-size:11px;">Use GPS</button>
+          </div>
+          <form id="studentQrScanForm" style="display:flex; flex-direction:column; gap:8px;">
+            <input type="text" id="qrTokenInput" class="form-control" placeholder="Enter or paste Dynamic QR Token ID" required style="font-family:monospace;">
+            <div style="display:grid; grid-template-columns:1fr 1fr auto; gap:6px;">
+              <input type="number" step="any" id="scanLat" class="form-control" value="13.0306" aria-label="Latitude">
+              <input type="number" step="any" id="scanLng" class="form-control" value="77.5649" aria-label="Longitude">
+              <button type="submit" class="btn btn-success btn-sm">Scan</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="filter-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <strong style="font-size:14px;"><i class="fas fa-face-smile" style="color:var(--primary-500);" aria-hidden="true"></i> Biometric Check-In &amp; Leave Balances</strong>
+          </div>
+          <div id="leaveBalancesRow" style="display:flex; gap:8px; flex-wrap:wrap; font-size:11px; margin-bottom:10px;"></div>
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <label style="display:flex; align-items:center; gap:6px; font-size:12px;">
+              <input type="checkbox" id="bioConsentToggle"> Grant explicit biometric verification consent
+            </label>
+            <div style="display:flex; gap:6px;">
+              <select id="bioSubjectSelect" class="form-control" style="padding:6px 8px; font-size:12px;"></select>
+              <button type="button" id="submitBiometricBtn" class="btn btn-primary btn-sm">Face Check-In</button>
+            </div>
+          </div>
+        </section>
+      </div>
 
       <div style="display:flex; justify-content:flex-end; gap:10px; margin-bottom:20px; flex-wrap:wrap;" class="page-actions">
         <button type="button" id="openApplyLeaveBtn" class="btn btn-primary">
@@ -213,18 +256,64 @@
                 <th>Course Name</th>
                 <th>Recorded Status</th>
                 <th>Remarks</th>
+                <th style="text-align:right;">Correction</th>
               </tr>
             </thead>
             <tbody id="studentLogsTableBody">
               <tr class="table-loading-row">
-                <td colspan="5"><span class="spinner"></span></td>
+                <td colspan="6"><span class="spinner"></span></td>
               </tr>
             </tbody>
           </table>
         </div>
       </div>
+
+      <!-- Student Academic Calendar -->
+      <div class="table-card" style="margin-top: 24px;">
+        <div class="table-card-header">
+          <div class="table-card-title">
+            <i class="fas fa-calendar-days" style="color:var(--primary-500);" aria-hidden="true"></i>
+            <span>Academic Calendar, Holidays &amp; Deadlines</span>
+          </div>
+        </div>
+        <div class="table-responsive" tabindex="0" role="region" aria-label="Academic calendar events">
+          <table class="data-table">
+            <thead><tr><th>Dates</th><th>Event</th><th>Type</th><th>Description</th></tr></thead>
+            <tbody id="studentCalendarBody"><tr><td colspan="4" style="text-align:center; padding:18px;">Loading calendar...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
     </main>
   </div>
+
+  <!-- Request Attendance Correction Dialog -->
+  <dialog id="correctionDialog" class="app-dialog" aria-labelledby="corrDialogTitle" closedby="any">
+    <div class="modal-header">
+      <h2 class="modal-title" id="corrDialogTitle">Request Attendance Correction</h2>
+      <button type="button" class="modal-close-btn" data-close-dialog="correctionDialog" aria-label="Close"><i class="fas fa-times" aria-hidden="true"></i></button>
+    </div>
+    <form id="studentCorrectionForm">
+      <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
+        <input type="hidden" id="corrRecordId">
+        <div id="corrSummaryBox" style="padding:10px; background:var(--surface-subtle); border-radius:8px; font-size:13px;"></div>
+        <div class="form-group">
+          <label for="corrRequestedStatus">Requested Correct Status</label>
+          <select id="corrRequestedStatus" class="form-control">
+            <option value="Present">Present</option>
+            <option value="Leave">Leave</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="corrReason">Justification *</label>
+          <textarea id="corrReason" class="form-control" rows="3" minlength="5" required placeholder="Explain why this attendance record should be corrected..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-dialog="correctionDialog">Cancel</button>
+        <button type="submit" class="btn btn-primary">Submit Correction Request</button>
+      </div>
+    </form>
+  </dialog>
 
   <!-- Apply Leave Native Dialog -->
   <dialog id="studentLeaveDialog" class="app-dialog" aria-labelledby="leaveDialogTitle" closedby="any">
@@ -270,6 +359,10 @@
           <label for="leaveReason">Reason / Details *</label>
           <textarea id="leaveReason" class="form-control" rows="3" minlength="5" maxlength="500" placeholder="Briefly explain your absence reason..." required></textarea>
         </div>
+        <div class="form-group">
+          <label for="leaveAttachmentInput">Medical Certificate / Supporting Document (Optional, PDF/PNG/JPG &le; 1 MB)</label>
+          <input type="file" id="leaveAttachmentInput" class="form-control" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg">
+        </div>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" data-close-dialog="studentLeaveDialog">Cancel</button>
@@ -288,6 +381,7 @@
   <script src="js/core/modal.js"></script>
   <script src="js/core/api.js"></script>
   <script src="js/core/auth.js"></script>
+  <script src="js/core/realtime.js"></script>
   <script src="js/pages/student-dashboard.js"></script>
 </body>
 </html>

@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <script src="js/core/theme-init.js"></script>
+  <title>Governance, Campuses &amp; Backups | Smart Attendance</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎓</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <div class="app-container">
+    <aside class="sidebar" aria-label="Main navigation">
+      <div class="sidebar-header"><div class="sidebar-logo-icon" aria-hidden="true"><i class="fas fa-graduation-cap"></i></div><div class="sidebar-brand"><h1>Smart Attendance</h1><span>Ecosystem v3.0</span></div></div>
+      <nav class="sidebar-nav"></nav>
+      <div class="sidebar-footer">
+        <div class="user-profile-badge">
+          <div class="user-profile-meta"><div class="user-avatar">AD</div><div class="user-info"><span class="user-name current-user-name">Admin</span><span class="user-role current-user-role">Administrator</span></div></div>
+          <button type="button" class="logout-btn" id="sidebarLogoutBtn" title="Sign out" style="padding:6px 10px; font-size:12px;"><i class="fas fa-sign-out-alt" aria-hidden="true"></i></button>
+        </div>
+      </div>
+    </aside>
+
+    <div class="main-wrapper">
+      <header class="top-header">
+        <div class="header-left">
+          <button type="button" class="mobile-toggle" aria-label="Toggle navigation"><i class="fas fa-bars" aria-hidden="true"></i></button>
+          <div class="header-title-block"><h2>Institutional Governance, Rules &amp; System Resilience</h2><p>Multi-Campus Setup, Eligibility Thresholds, Bulk Ops, Archives, Custom Reports, Digests &amp; Encrypted Backups</p></div>
+        </div>
+        <div class="header-right">
+          <button type="button" class="logout-btn" id="headerLogoutBtn"><i class="fas fa-sign-out-alt" aria-hidden="true"></i><span>Logout</span></button>
+        </div>
+      </header>
+
+      <main id="main-content" class="page-body">
+        <!-- Row 1: Campuses & Configurable Eligibility Rules -->
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap:20px; margin-bottom:24px;">
+          <section class="filter-card">
+            <h3 style="font-size:16px; font-weight:700; margin-bottom:10px;"><i class="fas fa-university" style="color:var(--primary-500);" aria-hidden="true"></i> Multi-College &amp; Campus Isolation</h3>
+            <form id="campusForm" style="display:flex; flex-direction:column; gap:10px; margin-bottom:14px;">
+              <div style="display:grid; grid-template-columns:2fr 1fr; gap:8px;">
+                <input type="text" id="campusName" class="form-control" placeholder="Campus Name" required>
+                <input type="text" id="campusCode" class="form-control" placeholder="Code (e.g. NORTH)" required>
+              </div>
+              <div style="display:grid; grid-template-columns:2fr 1fr; gap:8px;">
+                <input type="text" id="campusAddress" class="form-control" placeholder="Campus Address">
+                <input type="number" id="campusThreshold" class="form-control" value="75" min="50" max="100" title="Default Eligibility %">
+              </div>
+              <button type="submit" class="btn btn-primary btn-sm">Add Campus</button>
+            </form>
+            <div id="campusesList" style="font-size:13px;">Loading campuses...</div>
+          </section>
+
+          <section class="filter-card">
+            <h3 style="font-size:16px; font-weight:700; margin-bottom:10px;"><i class="fas fa-percent" style="color:var(--success-color);" aria-hidden="true"></i> Configurable Eligibility Rules</h3>
+            <form id="ruleForm" style="display:flex; flex-direction:column; gap:10px; margin-bottom:14px;">
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <select id="ruleScope" class="form-control">
+                  <option value="institution">Institution</option>
+                  <option value="department">Department</option>
+                  <option value="semester">Semester</option>
+                </select>
+                <input type="text" id="ruleDept" class="form-control" placeholder="Department (optional)">
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <input type="number" id="ruleMinPct" class="form-control" value="75" min="0" max="100" placeholder="Min %" required>
+                <input type="number" id="ruleCondPct" class="form-control" value="65" min="0" max="100" placeholder="Condonation %" required>
+              </div>
+              <input type="text" id="ruleDesc" class="form-control" placeholder="Regulation description (e.g. VTU 2026)">
+              <button type="submit" class="btn btn-success btn-sm">Save Eligibility Rule</button>
+            </form>
+            <div id="rulesList" style="font-size:13px;">Loading rules...</div>
+          </section>
+        </div>
+
+        <!-- Row 2: Bulk Operations & Multi-Channel Broadcast / Digests -->
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap:20px; margin-bottom:24px;">
+          <section class="filter-card">
+            <h3 style="font-size:16px; font-weight:700; margin-bottom:10px;"><i class="fas fa-people-arrows" style="color:var(--warning-color);" aria-hidden="true"></i> Bulk Academic Operations</h3>
+            <form id="bulkOpForm" style="display:flex; flex-direction:column; gap:10px;">
+              <select id="bulkOpType" class="form-control">
+                <option value="promote_semester">Promote Semester (+1 within Dept)</option>
+                <option value="transfer_section">Transfer Section (From Sec -> To Sec)</option>
+                <option value="academic_year_rollover">Academic Year Rollover (All &lt; Sem 8 + Leave Reset)</option>
+              </select>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <input type="text" id="bulkDept" class="form-control" placeholder="Department (e.g. Computer Science &amp; Engineering)">
+                <input type="number" id="bulkFromSem" class="form-control" placeholder="From Sem (e.g. 5)">
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <input type="number" id="bulkToSem" class="form-control" placeholder="To Sem (optional)">
+                <div style="display:flex; gap:6px;">
+                  <input type="text" id="bulkFromSec" class="form-control" placeholder="From Sec">
+                  <input type="text" id="bulkToSec" class="form-control" placeholder="To Sec">
+                </div>
+              </div>
+              <button type="submit" class="btn btn-warning btn-sm"><i class="fas fa-bolt" aria-hidden="true"></i> Execute Bulk Operation</button>
+            </form>
+          </section>
+
+          <section class="filter-card">
+            <h3 style="font-size:16px; font-weight:700; margin-bottom:10px;"><i class="fas fa-bullhorn" style="color:var(--primary-500);" aria-hidden="true"></i> Multi-Channel Broadcast &amp; Daily/Weekly Digests</h3>
+            <form id="broadcastForm" style="display:flex; flex-direction:column; gap:10px; margin-bottom:12px;">
+              <input type="text" id="bcTitle" class="form-control" placeholder="Announcement Title *" required>
+              <textarea id="bcMessage" class="form-control" rows="2" placeholder="Important attendance / exam notice..." required></textarea>
+              <div style="display:flex; gap:10px; flex-wrap:wrap; font-size:12px;">
+                <label><input type="checkbox" name="bcChan" value="in_app" checked> In-App / Push</label>
+                <label><input type="checkbox" name="bcChan" value="email" checked> Email</label>
+                <label><input type="checkbox" name="bcChan" value="sms"> SMS</label>
+                <label><input type="checkbox" name="bcChan" value="whatsapp"> WhatsApp</label>
+              </div>
+              <button type="submit" class="btn btn-primary btn-sm">Broadcast Notice</button>
+            </form>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <button type="button" id="loadDailyDigestBtn" class="btn btn-secondary btn-sm">Preview Daily Digest</button>
+              <button type="button" id="loadWeeklyDigestBtn" class="btn btn-secondary btn-sm">Preview Weekly Digest</button>
+            </div>
+            <div id="digestOutput" style="margin-top:10px; font-size:12px; color:var(--text-muted);"></div>
+          </section>
+        </div>
+
+        <!-- Row 3: Encrypted Database Backup & Historical Archiving -->
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap:20px; margin-bottom:24px;">
+          <div class="table-card">
+            <div class="table-card-header">
+              <div class="table-card-title"><i class="fas fa-database" style="color:var(--success-color);" aria-hidden="true"></i><span>Encrypted AES-256-GCM Backups</span></div>
+              <button type="button" id="createBackupBtn" class="btn btn-primary btn-sm"><i class="fas fa-shield-alt" aria-hidden="true"></i> Create Encrypted Backup</button>
+            </div>
+            <div class="table-responsive" tabindex="0">
+              <table class="data-table">
+                <thead><tr><th>Filename</th><th>Size</th><th>Retention</th><th style="text-align:right;">Restore</th></tr></thead>
+                <tbody id="backupsBody"><tr><td colspan="4" style="text-align:center; padding:18px;">Loading backups...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="table-card">
+            <div class="table-card-header" style="flex-wrap:wrap; gap:8px;">
+              <div class="table-card-title"><i class="fas fa-box-archive" style="color:var(--primary-500);" aria-hidden="true"></i><span>Academic Year Archives &amp; Transcripts</span></div>
+              <form id="archiveForm" style="display:flex; gap:6px; flex-wrap:wrap;">
+                <input type="text" id="archYear" class="form-control" value="2026-2027" style="width:105px; padding:4px 8px;">
+                <input type="text" id="archDept" class="form-control" value="Computer Science &amp; Engineering" style="width:165px; padding:4px 8px;">
+                <input type="number" id="archSem" class="form-control" value="5" min="1" max="8" style="width:60px; padding:4px 8px;">
+                <button type="submit" class="btn btn-secondary btn-sm">Snapshot</button>
+              </form>
+            </div>
+            <div class="table-responsive" tabindex="0">
+              <table class="data-table">
+                <thead><tr><th>Year</th><th>Cohort</th><th>Students</th><th>Avg %</th></tr></thead>
+                <tbody id="archivesBody"><tr><td colspan="4" style="text-align:center; padding:18px;">Loading archives...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 4: Custom Report Builder Templates & Role Permissions -->
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap:20px;">
+          <div class="table-card">
+            <div class="table-card-header" style="flex-wrap:wrap; gap:8px;">
+              <div class="table-card-title"><i class="fas fa-table-columns" style="color:var(--primary-500);" aria-hidden="true"></i><span>Custom Report Builder Templates</span></div>
+              <form id="templateForm" style="display:flex; gap:6px; flex-wrap:wrap;">
+                <input type="text" id="tplName" class="form-control" placeholder="Template Name *" required style="width:160px; padding:4px 8px;">
+                <select id="tplFreq" class="form-control" style="width:auto; padding:4px 8px;"><option value="manual">Manual</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select>
+                <button type="submit" class="btn btn-primary btn-sm">Save Template</button>
+              </form>
+            </div>
+            <div class="table-responsive" tabindex="0">
+              <table class="data-table">
+                <thead><tr><th>Name</th><th>Schedule</th><th>Group By</th><th style="text-align:right;">Action</th></tr></thead>
+                <tbody id="templatesBody"><tr><td colspan="4" style="text-align:center; padding:18px;">Loading templates...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="table-card">
+            <div class="table-card-header">
+              <div class="table-card-title"><i class="fas fa-user-lock" style="color:var(--warning-color);" aria-hidden="true"></i><span>Granular Role &amp; Permission Matrix</span></div>
+            </div>
+            <div class="table-responsive" tabindex="0">
+              <table class="data-table">
+                <thead><tr><th>Role</th><th>Permissions</th><th style="text-align:right;">Customize</th></tr></thead>
+                <tbody id="rolesBody"><tr><td colspan="3" style="text-align:center; padding:18px;">Loading roles...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" role="region" aria-label="Notifications"></div>
+  <script src="js/core/utils.js"></script>
+  <script src="js/core/theme.js"></script>
+  <script src="js/core/toast.js"></script>
+  <script src="js/core/modal.js"></script>
+  <script src="js/core/api.js"></script>
+  <script src="js/core/nav.js"></script>
+  <script src="js/core/auth.js"></script>
+  <script src="js/core/offline-sync.js"></script>
+  <script src="js/core/realtime.js"></script>
+  <script src="js/pages/governance.js"></script>
+</body>
+</html>

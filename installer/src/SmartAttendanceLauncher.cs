@@ -12,7 +12,7 @@ namespace SmartAttendanceLauncher
 
         static void Main(string[] args)
         {
-            Console.Title = "Smart Attendance Monitoring System v2.0.0";
+            Console.Title = "Smart Attendance Monitoring System v3.0.0";
             string baseDir = AppDomain.CurrentDomain.BaseDirectory;
             string nodeExe = Path.Combine(baseDir, "runtime", "node.exe");
             if (!File.Exists(nodeExe))
@@ -54,7 +54,7 @@ namespace SmartAttendanceLauncher
 
             Console.ForegroundColor = ConsoleColor.Cyan;
             Console.WriteLine("==========================================================");
-            Console.WriteLine("  Smart Attendance Monitoring & Analytics System v2.0.0");
+            Console.WriteLine("  Smart Attendance Monitoring & Analytics System v3.0.0");
             Console.WriteLine("==========================================================");
             Console.ResetColor();
             Console.WriteLine("Starting local server on http://localhost:" + envPort + " ...");

@@ -2,68 +2,47 @@ const mongoose = require('mongoose');
 
 const leaveRequestSchema = new mongoose.Schema(
   {
-    studentId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'Student',
-      required: [true, 'Student reference is required'],
-      index: true
-    },
-    subjectId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'Subject',
-      default: null
-    },
-    startDate: {
-      type: String,
-      required: [true, 'Start date (YYYY-MM-DD) is required'],
-      match: [/^\d{4}-\d{2}-\d{2}$/, 'Start date must be YYYY-MM-DD']
-    },
-    endDate: {
-      type: String,
-      required: [true, 'End date (YYYY-MM-DD) is required'],
-      match: [/^\d{4}-\d{2}-\d{2}$/, 'End date must be YYYY-MM-DD']
-    },
+    studentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Student', required: true, index: true },
+    campusId: { type: mongoose.Schema.Types.ObjectId, ref: 'Campus', default: null },
+    subjectId: { type: mongoose.Schema.Types.ObjectId, ref: 'Subject', default: null },
+    startDate: { type: String, required: true, match: /^\d{4}-\d{2}-\d{2}$/ },
+    endDate: { type: String, required: true, match: /^\d{4}-\d{2}-\d{2}$/ },
     leaveType: {
       type: String,
       enum: ['Medical', 'Academic / Event', 'Personal', 'Duty Leave'],
       default: 'Medical'
     },
-    reason: {
-      type: String,
-      required: [true, 'Leave reason is required'],
-      trim: true,
-      minlength: [5, 'Reason must be at least 5 characters'],
-      maxlength: [500, 'Reason cannot exceed 500 characters']
+    reason: { type: String, required: true, trim: true, minlength: 5, maxlength: 500 },
+    status: { type: String, enum: ['Pending', 'Approved', 'Rejected'], default: 'Pending', index: true },
+    // Multi-level approval tracking
+    approvalStage: { type: String, enum: ['Faculty', 'HoD', 'Completed'], default: 'Faculty' },
+    facultyReview: {
+      status: { type: String, enum: ['Pending', 'Approved', 'Rejected'], default: 'Pending' },
+      reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+      remarks: { type: String, default: '' },
+      reviewedAt: { type: Date, default: null }
     },
-    status: {
-      type: String,
-      enum: ['Pending', 'Approved', 'Rejected'],
-      default: 'Pending',
-      index: true
+    hodReview: {
+      status: { type: String, enum: ['Pending', 'Approved', 'Rejected', 'NotRequired'], default: 'NotRequired' },
+      reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+      remarks: { type: String, default: '' },
+      reviewedAt: { type: Date, default: null }
     },
-    reviewedBy: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
-      default: null
+    attachment: {
+      fileName: { type: String, default: '' },
+      mimeType: { type: String, default: '' },
+      sizeBytes: { type: Number, default: 0 },
+      storageKey: { type: String, default: '' }
     },
-    reviewRemarks: {
-      type: String,
-      trim: true,
-      maxlength: [300, 'Review remarks cannot exceed 300 characters'],
-      default: ''
-    },
-    reviewedAt: {
-      type: Date,
-      default: null
-    }
+    reconciledCount: { type: Number, default: 0 },
+    reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    reviewRemarks: { type: String, trim: true, maxlength: 300, default: '' },
+    reviewedAt: { type: Date, default: null }
   },
-  {
-    timestamps: true
-  }
+  { timestamps: true }
 );
 
 leaveRequestSchema.index({ studentId: 1, createdAt: -1 });
 leaveRequestSchema.index({ status: 1, startDate: 1 });
 
-const LeaveRequest = mongoose.model('LeaveRequest', leaveRequestSchema);
-module.exports = LeaveRequest;
+module.exports = mongoose.model('LeaveRequest', leaveRequestSchema);

@@ -2,58 +2,44 @@ const mongoose = require('mongoose');
 
 const attendanceRecordSchema = new mongoose.Schema(
   {
-    sessionId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'AttendanceSession',
-      required: [true, 'Session reference is required'],
-      index: true
-    },
-    studentId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'Student',
-      required: [true, 'Student reference is required'],
-      index: true
-    },
-    subjectId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'Subject',
-      required: [true, 'Subject reference is required'],
-      index: true
-    },
-    date: {
-      type: Date,
-      required: [true, 'Date is required']
-    },
-    dateString: {
-      type: String,
-      required: true
-    },
+    sessionId: { type: mongoose.Schema.Types.ObjectId, ref: 'AttendanceSession', required: true, index: true },
+    studentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Student', required: true, index: true },
+    subjectId: { type: mongoose.Schema.Types.ObjectId, ref: 'Subject', required: true, index: true },
+    date: { type: Date, required: true },
+    dateString: { type: String, required: true },
     status: {
       type: String,
-      enum: {
-        values: ['Present', 'Absent', 'Leave'],
-        message: '{VALUE} is not a valid attendance status. Must be Present, Absent, or Leave.'
-      },
-      required: [true, 'Attendance status is required']
+      enum: ['Present', 'Absent', 'Leave'],
+      required: true
     },
-    markedAt: {
-      type: Date,
-      default: Date.now
-    },
-    remarks: {
+    markingMethod: {
       type: String,
-      default: ''
-    }
+      enum: ['Manual', 'QR', 'GPS', 'Biometric', 'RFID', 'LeaveReconciliation', 'OfflineSync'],
+      default: 'Manual'
+    },
+    geoLocation: {
+      lat: { type: Number, default: null },
+      lng: { type: Number, default: null },
+      distanceMeters: { type: Number, default: null }
+    },
+    markedAt: { type: Date, default: Date.now },
+    remarks: { type: String, default: '' },
+    changeHistory: [
+      {
+        previousStatus: String,
+        newStatus: String,
+        changedBy: mongoose.Schema.Types.ObjectId,
+        changedByName: String,
+        reason: String,
+        changedAt: { type: Date, default: Date.now }
+      }
+    ]
   },
-  {
-    timestamps: true
-  }
+  { timestamps: true }
 );
 
-// Guarantee a student cannot have duplicate records in the same session
 attendanceRecordSchema.index({ sessionId: 1, studentId: 1 }, { unique: true });
 attendanceRecordSchema.index({ studentId: 1, subjectId: 1 });
 attendanceRecordSchema.index({ studentId: 1, date: -1 });
 
-const AttendanceRecord = mongoose.model('AttendanceRecord', attendanceRecordSchema);
-module.exports = AttendanceRecord;
+module.exports = mongoose.model('AttendanceRecord', attendanceRecordSchema);

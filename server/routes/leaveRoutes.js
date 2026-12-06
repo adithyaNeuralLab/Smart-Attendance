@@ -4,19 +4,18 @@ const {
   applyLeave,
   getMyLeaves,
   getAllLeaves,
-  reviewLeave
+  reviewLeave,
+  downloadAttachment
 } = require('../controllers/leaveController');
 const { protect, requireStudent, requireTeacherOrAdmin } = require('../middleware/authMiddleware');
 const { validateObjectIdParam } = require('../middleware/validate');
 
 router.use(protect);
 
-// Student endpoints
 router.post('/', requireStudent, applyLeave);
 router.get('/my', requireStudent, getMyLeaves);
-
-// Teacher & Admin endpoints
 router.get('/', requireTeacherOrAdmin, getAllLeaves);
 router.put('/:id/review', validateObjectIdParam('id'), requireTeacherOrAdmin, reviewLeave);
+router.get('/:id/attachment', validateObjectIdParam('id'), downloadAttachment);
 
 module.exports = router;

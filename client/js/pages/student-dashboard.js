@@ -28,6 +28,28 @@ document.addEventListener('DOMContentLoaded', () => {
   if (printBtn) {
     printBtn.addEventListener('click', () => window.print());
   }
+
+  document.getElementById('detectGpsBtn')?.addEventListener('click', detectStudentGps);
+  document.getElementById('studentQrScanForm')?.addEventListener('submit', handleQrScan);
+  document.getElementById('bioConsentToggle')?.addEventListener('change', handleBiometricConsentToggle);
+  document.getElementById('submitBiometricBtn')?.addEventListener('click', handleBiometricCheckin);
+  document.getElementById('studentCorrectionForm')?.addEventListener('submit', handleSubmitCorrection);
+
+  document.getElementById('studentLogsTableBody')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-correct-id]');
+    if (!btn) return;
+    document.getElementById('corrRecordId').value = btn.dataset.correctId;
+    document.getElementById('corrSummaryBox').textContent = btn.dataset.correctLabel || 'Selected class record';
+    document.getElementById('corrReason').value = '';
+    openDialog('correctionDialog');
+  });
+
+  window.addEventListener('smart-attendance:realtime', (ev) => {
+    if (ev.detail?.event === 'attendance_marked' || ev.detail?.event === 'leave_updated') {
+      loadStudentDashboard();
+      loadMyLeaves();
+    }
+  });
 });
 
 window.addEventListener('themechange', () => {
@@ -88,6 +110,9 @@ async function loadStudentDashboard() {
     document.getElementById('cardTotalConducted').textContent = analytics.totalClassesConducted || 0;
     document.getElementById('cardClassesAttended').textContent = analytics.classesAttended || 0;
     document.getElementById('cardClassesMissed').textContent = analytics.classesMissed || 0;
+
+    renderPredictionAndBalances(student, analytics);
+    renderAcademicCalendar(analytics.calendarEvents || []);
 
     cachedSubjectsBreakdown = analytics.subjectsBreakdown || [];
     renderSubjectBreakdownTable(cachedSubjectsBreakdown);
@@ -210,7 +235,7 @@ function renderRecentLogsTable(records) {
   if (!records || records.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="5" style="text-align:center; padding:24px; color:var(--text-muted);">
+        <td colspan="6" style="text-align:center; padding:24px; color:var(--text-muted);">
           No class attendance roll calls recorded yet.
         </td>
       </tr>
@@ -232,6 +257,9 @@ function renderRecentLogsTable(records) {
           <td>${subjName}</td>
           <td><span class="badge ${badgeClass}"><span class="badge-dot"></span>${escapeHTML(rec.status)}</span></td>
           <td><small style="color:var(--text-muted);">${escapeHTML(rec.remarks) || '-'}</small></td>
+          <td style="text-align:right;">
+            ${rec.status === 'Absent' ? `<button type="button" class="btn btn-secondary btn-sm" data-correct-id="${escapeHTML(rec._id)}" data-correct-label="${subjCode} on ${formatDate(rec.date)} (${escapeHTML(rec.status)})">Correction</button>` : '<span style="color:var(--text-muted); font-size:11px;">-</span>'}
+          </td>
         </tr>
       `;
     })
@@ -247,11 +275,12 @@ async function loadMyLeaves() {
     const subjects = res.subjects || [];
 
     if (subjectSelect) {
-      subjectSelect.innerHTML =
-        '<option value="">All Subjects (Full Day)</option>' +
-        subjects
-          .map((s) => `<option value="${escapeHTML(s._id)}">[${escapeHTML(s.subjectCode)}] ${escapeHTML(s.subjectName)}</option>`)
-          .join('');
+      const opts = subjects
+        .map((s) => `<option value="${escapeHTML(s._id)}">[${escapeHTML(s.subjectCode)}] ${escapeHTML(s.subjectName)}</option>`)
+        .join('');
+      subjectSelect.innerHTML = '<option value="">All Subjects (Full Day)</option>' + opts;
+      const bioSelect = document.getElementById('bioSubjectSelect');
+      if (bioSelect) bioSelect.innerHTML = opts || '<option value="">No Subjects</option>';
     }
 
     if (!tbody) return;
@@ -302,17 +331,156 @@ async function handleApplyLeave(e) {
   submitBtn.disabled = true;
 
   try {
+    const fileInput = document.getElementById('leaveAttachmentInput');
+    let attachment = null;
+    if (fileInput?.files?.length) {
+      const file = fileInput.files[0];
+      if (file.size > 1024 * 1024) {
+        throw new Error('Attachment must be under 1 MB');
+      }
+      const base64Data = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('Failed to read file'));
+        reader.readAsDataURL(file);
+      });
+      attachment = { fileName: file.name, mimeType: file.type, base64Data };
+    }
+
     await apiFetch('/leaves', {
       method: 'POST',
-      body: { startDate, endDate, leaveType, subjectId, reason }
+      body: { startDate, endDate, leaveType, subjectId, reason, attachment }
     });
     showToast('Leave Submitted', 'Your leave request has been sent to faculty for review.', 'success');
     document.getElementById('studentLeaveForm').reset();
     closeDialog('studentLeaveDialog');
     loadMyLeaves();
+    loadStudentDashboard();
   } catch (err) {
     showToast('Submission Failed', err.message, 'error');
   } finally {
     submitBtn.disabled = false;
+  }
+}
+
+function renderPredictionAndBalances(student, analytics) {
+  const pred = analytics.prediction || {};
+  const riskBadge = document.getElementById('aiRiskBadge');
+  const details = document.getElementById('aiPredictionDetails');
+  if (riskBadge && details) {
+    riskBadge.textContent = pred.riskCategory || 'Low Risk';
+    riskBadge.className = `badge ${pred.riskCategory === 'Critical Risk' ? 'badge-danger' : pred.riskCategory === 'High Risk' ? 'badge-warning' : 'badge-success'}`;
+    const recs = (pred.recommendations || []).map((r) => `<li>${escapeHTML(r)}</li>`).join('');
+    details.innerHTML = `Projected end-of-term: <strong>${pred.projectedEndPercentage ?? analytics.overallPercentage}%</strong> (Threshold: ${analytics.thresholdPercentage ?? 75}%)<ul style="margin:6px 0 0; padding-left:16px; color:var(--text-muted); font-size:12px;">${recs}</ul>`;
+  }
+
+  const lb = student.leaveBalances || { medical: 10, academic: 8, duty: 10, personal: 5 };
+  const balEl = document.getElementById('leaveBalancesRow');
+  if (balEl) {
+    balEl.innerHTML = `
+      <span class="badge badge-info">Med: ${lb.medical ?? 10}</span>
+      <span class="badge badge-info">Acad: ${lb.academic ?? 8}</span>
+      <span class="badge badge-info">Duty: ${lb.duty ?? 10}</span>
+      <span class="badge badge-info">Pers: ${lb.personal ?? 5}</span>
+    `;
+  }
+
+  const toggle = document.getElementById('bioConsentToggle');
+  if (toggle) {
+    toggle.checked = Boolean(student.biometricConsent?.consented);
+  }
+}
+
+function renderAcademicCalendar(events) {
+  const tbody = document.getElementById('studentCalendarBody');
+  if (!tbody) return;
+  if (!events.length) {
+    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:18px; color:var(--text-muted);">No upcoming academic calendar events.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = events
+    .map((ev) => `<tr><td><strong>${escapeHTML(ev.startDate)}</strong>${ev.endDate && ev.endDate !== ev.startDate ? ` → ${escapeHTML(ev.endDate)}` : ''}</td><td><strong>${escapeHTML(ev.title)}</strong></td><td><span class="badge badge-info">${escapeHTML(ev.eventType)}</span></td><td>${escapeHTML(ev.description || '-')}</td></tr>`)
+    .join('');
+}
+
+function detectStudentGps() {
+  if (!navigator.geolocation) {
+    showToast('GPS Unavailable', 'Browser geolocation unavailable; using campus defaults.', 'info');
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      document.getElementById('scanLat').value = pos.coords.latitude.toFixed(6);
+      document.getElementById('scanLng').value = pos.coords.longitude.toFixed(6);
+      showToast('GPS Locked', 'Coordinates updated from device GPS.', 'success');
+    },
+    () => showToast('GPS Denied', 'Could not read GPS location; using manual coordinates.', 'warning')
+  );
+}
+
+async function handleQrScan(e) {
+  e.preventDefault();
+  try {
+    const res = await apiFetch('/attendance-modes/qr/scan', {
+      method: 'POST',
+      body: {
+        tokenId: document.getElementById('qrTokenInput').value.trim(),
+        lat: Number(document.getElementById('scanLat').value),
+        lng: Number(document.getElementById('scanLng').value)
+      }
+    });
+    showToast('Attendance Marked', res.message || 'QR attendance verified!', 'success');
+    document.getElementById('qrTokenInput').value = '';
+    loadStudentDashboard();
+  } catch (err) {
+    showToast('QR Scan Failed', err.message, 'error');
+  }
+}
+
+async function handleBiometricConsentToggle(e) {
+  try {
+    const res = await apiFetch('/attendance-modes/biometric/consent', {
+      method: 'POST',
+      body: { consented: e.target.checked, method: 'Face' }
+    });
+    showToast('Privacy Consent Updated', res.message, 'info');
+  } catch (err) {
+    e.target.checked = !e.target.checked;
+    showToast('Error', err.message, 'error');
+  }
+}
+
+async function handleBiometricCheckin() {
+  const subjectId = document.getElementById('bioSubjectSelect')?.value;
+  if (!subjectId) {
+    showToast('Select Subject', 'Please select a subject first.', 'warning');
+    return;
+  }
+  try {
+    const res = await apiFetch('/attendance-modes/biometric/checkin', {
+      method: 'POST',
+      body: { subjectId, mode: 'Face', confidenceScore: 96 }
+    });
+    showToast('Submitted', res.message || 'Check-in awaiting faculty verification', 'success');
+  } catch (err) {
+    showToast('Biometric Check-In Error', err.message, 'error');
+  }
+}
+
+async function handleSubmitCorrection(e) {
+  e.preventDefault();
+  try {
+    const res = await apiFetch('/attendance-modes/corrections', {
+      method: 'POST',
+      body: {
+        recordId: document.getElementById('corrRecordId').value,
+        requestedStatus: document.getElementById('corrRequestedStatus').value,
+        reason: document.getElementById('corrReason').value.trim()
+      }
+    });
+    closeDialog('correctionDialog');
+    showToast('Correction Requested', res.message, 'success');
+  } catch (err) {
+    showToast('Error', err.message, 'error');
   }
 }

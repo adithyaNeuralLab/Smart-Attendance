@@ -13,6 +13,16 @@ const AttendanceSession = require('../models/AttendanceSession');
 const AttendanceRecord = require('../models/AttendanceRecord');
 const LeaveRequest = require('../models/LeaveRequest');
 const AuditLog = require('../models/AuditLog');
+const Campus = require('../models/Campus');
+const EligibilityRule = require('../models/EligibilityRule');
+const TimetableSlot = require('../models/TimetableSlot');
+const AcademicEvent = require('../models/AcademicEvent');
+const CounsellingNote = require('../models/CounsellingNote');
+const QrAttendanceToken = require('../models/QrAttendanceToken');
+const BiometricCheckin = require('../models/BiometricCheckin');
+const AttendanceCorrection = require('../models/AttendanceCorrection');
+const FacultySubstitution = require('../models/FacultySubstitution');
+const NotificationLog = require('../models/NotificationLog');
 
 const seedData = async (shouldDisconnect = true) => {
   try {
@@ -23,24 +33,65 @@ const seedData = async (shouldDisconnect = true) => {
 
     // Clear existing collections safely
     console.log('[Seed] Cleaning old sample data...');
-    await AuditLog.deleteMany({});
-    await LeaveRequest.deleteMany({});
-    await AttendanceRecord.deleteMany({});
-    await AttendanceSession.deleteMany({});
-    await Subject.deleteMany({});
-    await Student.deleteMany({});
-    await Teacher.deleteMany({});
-    await User.deleteMany({});
+    await Promise.all([
+      AuditLog.deleteMany({}),
+      LeaveRequest.deleteMany({}),
+      AttendanceRecord.deleteMany({}),
+      AttendanceSession.deleteMany({}),
+      Subject.deleteMany({}),
+      Student.deleteMany({}),
+      Teacher.deleteMany({}),
+      User.deleteMany({}),
+      Campus.deleteMany({}),
+      EligibilityRule.deleteMany({}),
+      TimetableSlot.deleteMany({}),
+      AcademicEvent.deleteMany({}),
+      CounsellingNote.deleteMany({}),
+      QrAttendanceToken.deleteMany({}),
+      BiometricCheckin.deleteMany({}),
+      AttendanceCorrection.deleteMany({}),
+      FacultySubstitution.deleteMany({}),
+      NotificationLog.deleteMany({})
+    ]);
 
-    // 1. Create Administrator
-    console.log('[Seed] Creating Administrator account (admin@college.edu / admin123)...');
+    // 0. Create Main Campus & Default Eligibility Rule
+    const mainCampus = await Campus.create({
+      name: 'Main Engineering Campus',
+      code: 'MAIN-01',
+      address: 'University Academic Campus, Bengaluru',
+      academicYear: '2026-2027',
+      defaultEligibilityThreshold: 75,
+      geofence: { lat: 13.0306, lng: 77.5649, radiusMeters: 500 }
+    });
+
+    await EligibilityRule.create({
+      campusId: mainCampus._id,
+      scope: 'institution',
+      minPercentage: 75,
+      condonationMinPercentage: 65,
+      description: 'University Standard Minimum Attendance Criterion (75%)'
+    });
+
+    // 1. Create Administrator & HoD
+    console.log('[Seed] Creating Administrator & HoD accounts...');
     const adminPasswordHash = await User.hashPassword('admin123');
     const adminUser = await User.create({
       name: 'System Administrator',
       email: 'admin@college.edu',
       passwordHash: adminPasswordHash,
       role: 'admin',
-      department: 'Computer Science & Engineering'
+      department: 'Computer Science & Engineering',
+      campusId: mainCampus._id
+    });
+
+    const hodPasswordHash = await User.hashPassword('hod123');
+    await User.create({
+      name: 'Dr. Meenakshi Verma (HoD CSE)',
+      email: 'hod.cse@college.edu',
+      passwordHash: hodPasswordHash,
+      role: 'hod',
+      department: 'Computer Science & Engineering',
+      campusId: mainCampus._id
     });
 
     // 2. Create Teachers and their User accounts
@@ -199,20 +250,39 @@ const seedData = async (shouldDisconnect = true) => {
     ];
 
     const studentDocs = [];
-    for (const s of rawStudents) {
+    for (let idx = 0; idx < rawStudents.length; idx++) {
+      const s = rawStudents[idx];
+      const internalScore =
+        s.targetTier === 'high' ? 91 : s.targetTier === 'medium' ? 80 : s.targetTier === 'low' ? 62 : 48;
       const student = await Student.create({
         name: s.name,
         usn: s.usn,
         passwordHash: studentPasswordHash,
         email: `${s.name.toLowerCase().replace(/[^a-z]/g, '.')}@college.edu`,
+        parentEmail: idx === 0 ? 'parent.aarav@college.edu' : `parent.${s.usn.toLowerCase()}@college.edu`,
         department: s.dept,
         semester: s.sem,
         section: s.sec,
+        campusId: mainCampus._id,
+        rfidUid: `RFID-${s.usn}`,
+        internalScore,
         phone: `+91 9${Math.floor(100000000 + Math.random() * 900000000)}`
       });
       student.targetTier = s.targetTier;
       studentDocs.push(student);
     }
+
+    // Create sample Parent/Guardian account linked to 1MS21CS001 (Aarav Sharma) and 1MS21CS018 (Rahul Gupta)
+    const parentPasswordHash = await User.hashPassword('parent123');
+    await User.create({
+      name: 'Vikram Sharma (Guardian)',
+      email: 'parent.aarav@college.edu',
+      passwordHash: parentPasswordHash,
+      role: 'parent',
+      department: 'Computer Science & Engineering',
+      campusId: mainCampus._id,
+      linkedStudents: [studentDocs[0]._id]
+    });
 
     // 5. Create Attendance Sessions across the past 3 weeks
     console.log('[Seed] Creating Attendance Sessions and Records...');
@@ -348,6 +418,56 @@ const seedData = async (shouldDisconnect = true) => {
         reviewedAt: new Date()
       }
     ]);
+
+    // 7. Seed Smart Timetable, Academic Calendar Events, and Sample Counselling Note
+    const currentDay = new Date().getDay();
+    const timetablePayload = subjectDocs.map((subj, idx) => ({
+      campusId: mainCampus._id,
+      subjectId: subj._id,
+      teacherId: subj.teacherId,
+      dayOfWeek: idx % 2 === 0 ? currentDay : (currentDay + 1) % 7,
+      startTime: `${String(9 + idx).padStart(2, '0')}:00`,
+      endTime: `${String(10 + idx).padStart(2, '0')}:00`,
+      room: `Block-A ${301 + idx}`,
+      department: subj.department,
+      semester: subj.semester,
+      section: subj.section
+    }));
+    await TimetableSlot.insertMany(timetablePayload);
+
+    const nextWeekDate = new Date();
+    nextWeekDate.setDate(nextWeekDate.getDate() + 7);
+    const nextWeekStr = `${nextWeekDate.getFullYear()}-${String(nextWeekDate.getMonth() + 1).padStart(2, '0')}-${String(nextWeekDate.getDate()).padStart(2, '0')}`;
+
+    await AcademicEvent.insertMany([
+      {
+        campusId: mainCampus._id,
+        title: 'Internal Assessment Test II',
+        eventType: 'Exam',
+        startDate: nextWeekStr,
+        endDate: nextWeekStr,
+        description: 'Minimum 75% attendance required for hall ticket eligibility.'
+      },
+      {
+        campusId: mainCampus._id,
+        title: 'Attendance Condonation Application Deadline',
+        eventType: 'Deadline',
+        startDate: tomorrowStr,
+        endDate: tomorrowStr,
+        description: 'Submit supporting medical certificates via Student Portal.'
+      }
+    ]);
+
+    await CounsellingNote.create({
+      studentId: studentDocs[17]._id, // Rahul Gupta
+      authorId: adminUser._id,
+      authorName: adminUser.name,
+      authorRole: 'admin',
+      category: 'Counselling',
+      notes: 'Met with student regarding low attendance trajectory (<75%). Reviewed recovery plan.',
+      commitment: 'Student committed to attending all morning lectures for the next 3 weeks.',
+      followUpDate: nextWeekStr
+    });
 
     await AuditLog.create({
       actorId: adminUser._id,

@@ -16,7 +16,29 @@ function getLocalDateString(d = new Date()) {
 document.addEventListener('DOMContentLoaded', async () => {
   initDatePicker();
   await loadSubjectsDropdown();
+  await loadTodayTimetableQuickPick();
   await loadPastSessions();
+  refreshOfflineBadge();
+
+  document.getElementById('syncOfflineBtn')?.addEventListener('click', async () => {
+    if (window.OfflineSyncManager) {
+      await window.OfflineSyncManager.syncQueue();
+      refreshOfflineBadge();
+      await loadPastSessions();
+    }
+  });
+
+  window.addEventListener('offlinesync:queuechange', refreshOfflineBadge);
+
+  document.getElementById('todayTimetableQuickBar')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-tt-subject]');
+    if (!btn) return;
+    const select = document.getElementById('selectSubject');
+    if (select) {
+      select.value = btn.dataset.ttSubject;
+      handleLoadRoster();
+    }
+  });
 
   document.getElementById('loadSessionBtn')?.addEventListener('click', (e) => {
     e.preventDefault();
@@ -450,6 +472,9 @@ async function confirmSaveAttendance() {
   }));
 
   try {
+    if (!navigator.onLine && window.OfflineSyncManager) {
+      throw new TypeError('Offline');
+    }
     const res = await apiFetch('/attendance/sessions', {
       method: 'POST',
       body: {
@@ -463,8 +488,50 @@ async function confirmSaveAttendance() {
     showToast('Attendance Saved!', res.message || 'Attendance stored in MongoDB.', 'success');
     await loadPastSessions();
   } catch (err) {
+    if ((!navigator.onLine || err instanceof TypeError) && window.OfflineSyncManager) {
+      window.OfflineSyncManager.enqueueSession({
+        subjectId: selectedSubjectId,
+        date: selectedDate,
+        remarks,
+        records: recordsPayload
+      });
+      refreshOfflineBadge();
+      showToast('Saved Offline', 'Network unavailable. Session queued locally and will auto-sync on reconnect.', 'warning');
+      return;
+    }
     showToast('Failed to Save', err.message || 'Error writing attendance to database', 'error');
   }
+}
+
+function refreshOfflineBadge() {
+  const badge = document.getElementById('offlineQueueBadge');
+  const btn = document.getElementById('syncOfflineBtn');
+  if (!window.OfflineSyncManager || !badge || !btn) return;
+  const count = window.OfflineSyncManager.getQueue().length;
+  badge.style.display = count > 0 ? 'inline-flex' : 'none';
+  btn.style.display = count > 0 ? 'inline-flex' : 'none';
+  badge.textContent = `${count} queued offline`;
+}
+
+async function loadTodayTimetableQuickPick() {
+  const bar = document.getElementById('todayTimetableQuickBar');
+  if (!bar) return;
+  try {
+    const res = await apiFetch('/timetable/today');
+    const slots = res.slots || [];
+    if (!slots.length) return;
+    bar.style.display = 'flex';
+    bar.innerHTML =
+      '<span style="font-size:12px; font-weight:700; color:var(--text-muted); margin-right:4px;"><i class="fas fa-clock" aria-hidden="true"></i> Today\'s Classes:</span>' +
+      slots
+        .map((s) => {
+          const code = s.subjectId?.subjectCode || 'Class';
+          const sid = s.subjectId?._id || '';
+          const subFlag = s.activeSubstitution ? ' (Proxy)' : '';
+          return `<button type="button" class="btn btn-secondary btn-sm" data-tt-subject="${escapeHTML(sid)}">${escapeHTML(s.startTime)} · ${escapeHTML(code)}${subFlag}</button>`;
+        })
+        .join('');
+  } catch (_) {}
 }
 
 async function loadPastSessions() {

@@ -3,10 +3,12 @@ const env = require('../config/env');
 const User = require('../models/User');
 const Student = require('../models/Student');
 
+const STAFF_ROLES = new Set(['admin', 'hod', 'coordinator', 'teacher', 'staff']);
+const TEACHING_ROLES = new Set(['admin', 'hod', 'coordinator', 'teacher']);
+
 const protect = async (req, res, next) => {
   let token;
 
-  // Strictly accept Bearer token in Authorization header (never via URL query string)
   if (req.headers.authorization && req.headers.authorization.startsWith('Bearer ')) {
     token = req.headers.authorization.slice(7).trim();
   }
@@ -50,12 +52,15 @@ const protect = async (req, res, next) => {
         semester: student.semester,
         section: student.section,
         phone: student.phone,
+        campusId: student.campusId || null,
+        twoFactorEnabled: Boolean(student.twoFactorEnabled),
+        biometricConsent: student.biometricConsent || { consented: false },
         role: 'student'
       };
       return next();
     }
 
-    if (decoded.role !== 'admin' && decoded.role !== 'teacher') {
+    if (!STAFF_ROLES.has(decoded.role) && decoded.role !== 'parent') {
       return res.status(401).json({
         success: false,
         message: 'Invalid token role.'
@@ -87,11 +92,21 @@ const requireAdmin = (req, res, next) => {
   next();
 };
 
-const requireTeacherOrAdmin = (req, res, next) => {
-  if (!req.user || (req.user.role !== 'admin' && req.user.role !== 'teacher')) {
+const requireHoDOrAdmin = (req, res, next) => {
+  if (!req.user || (req.user.role !== 'admin' && req.user.role !== 'hod')) {
     return res.status(403).json({
       success: false,
-      message: 'Access denied. Authorized teacher or administrator access required.'
+      message: 'Access denied. HoD or Administrator privileges required.'
+    });
+  }
+  next();
+};
+
+const requireTeacherOrAdmin = (req, res, next) => {
+  if (!req.user || !TEACHING_ROLES.has(req.user.role)) {
+    return res.status(403).json({
+      success: false,
+      message: 'Access denied. Authorized faculty or administrator access required.'
     });
   }
   next();
@@ -107,4 +122,23 @@ const requireStudent = (req, res, next) => {
   next();
 };
 
-module.exports = { protect, requireAdmin, requireTeacherOrAdmin, requireStudent };
+const requireParent = (req, res, next) => {
+  if (!req.user || req.user.role !== 'parent') {
+    return res.status(403).json({
+      success: false,
+      message: 'Access denied. Parent/Guardian portal access required.'
+    });
+  }
+  next();
+};
+
+module.exports = {
+  protect,
+  requireAdmin,
+  requireHoDOrAdmin,
+  requireTeacherOrAdmin,
+  requireStudent,
+  requireParent,
+  STAFF_ROLES,
+  TEACHING_ROLES
+};

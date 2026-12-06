@@ -1,6 +1,6 @@
 {
   "name": "smart-attendance-system",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "Smart Attendance Monitoring and Analytics System using MongoDB",
   "main": "server/server.js",
   "scripts": {
@@ -29,7 +29,8 @@
     "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.24.10",
-    "morgan": "^1.10.0"
+    "morgan": "^1.10.0",
+    "qrcode": "^1.5.4"
   },
   "devDependencies": {
     "mongodb-memory-server": "^10.1.3"

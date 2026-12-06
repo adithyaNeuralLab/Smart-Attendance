@@ -16,6 +16,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const rejectBtn = e.target.closest('[data-action="reject"]');
     if (rejectBtn) {
       handleReviewLeave(rejectBtn.getAttribute('data-id'), 'Rejected');
+      return;
+    }
+    const dlBtn = e.target.closest('[data-download-att]');
+    if (dlBtn) {
+      downloadLeaveAttachment(dlBtn.getAttribute('data-download-att'), dlBtn.getAttribute('data-filename'));
     }
   });
 });
@@ -74,6 +79,12 @@ function renderLeavesTable(leaves) {
           `
           : `<small style="color:var(--text-muted);">Reviewed${l.reviewedBy ? ' by ' + escapeHTML(l.reviewedBy.name) : ''}</small>`;
 
+      const attBtn =
+        l.attachment?.storageKey
+          ? `<div style="margin-top:6px;"><button type="button" class="btn btn-secondary btn-sm" data-download-att="${escapeHTML(l._id)}" data-filename="${escapeHTML(l.attachment.fileName || 'document')}"><i class="fas fa-paperclip" aria-hidden="true"></i> ${escapeHTML(l.attachment.fileName || 'Document')}</button></div>`
+          : '';
+      const stageBadge = l.approvalStage && l.status === 'Pending' ? `<div style="margin-top:4px;"><span class="badge badge-info">Stage: ${escapeHTML(l.approvalStage)}</span></div>` : '';
+
       return `
         <tr>
           <td>
@@ -84,9 +95,10 @@ function renderLeavesTable(leaves) {
           <td><strong>${escapeHTML(l.startDate)}</strong><br><small style="color:var(--text-muted);">to ${escapeHTML(l.endDate)}</small></td>
           <td><span class="badge badge-neutral">${escapeHTML(l.leaveType)}</span></td>
           <td>${subj}</td>
-          <td style="max-width:260px;">${escapeHTML(l.reason)}</td>
+          <td style="max-width:260px;">${escapeHTML(l.reason)}${attBtn}</td>
           <td>
             <span class="badge ${badgeClass}"><span class="badge-dot"></span>${escapeHTML(l.status)}</span>
+            ${stageBadge}
             ${l.reviewRemarks ? `<div style="font-size:11px; color:var(--text-muted); margin-top:4px;">${escapeHTML(l.reviewRemarks)}</div>` : ''}
           </td>
           <td style="text-align:right; white-space:nowrap;">${actionButtons}</td>
@@ -115,5 +127,25 @@ async function handleReviewLeave(id, status) {
     loadLeaves();
   } catch (err) {
     showToast('Review Failed', err.message, 'error');
+  }
+}
+
+async function downloadLeaveAttachment(leaveId, fileName) {
+  try {
+    const res = await fetch(`/api/leaves/${encodeURIComponent(leaveId)}/attachment`, {
+      headers: { Authorization: `Bearer ${getToken()}` }
+    });
+    if (!res.ok) throw new Error('Could not download attachment');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName || 'leave-attachment';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  } catch (err) {
+    showToast('Download Failed', err.message, 'error');
   }
 }

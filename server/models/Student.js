@@ -50,34 +50,86 @@ const studentSchema = new mongoose.Schema(
       type: String,
       trim: true,
       default: ''
-    }
+    },
+    campusId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Campus',
+      default: null
+    },
+    rfidUid: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      sparse: true,
+      unique: true
+    },
+    parentEmail: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      default: ''
+    },
+    parentPhone: {
+      type: String,
+      trim: true,
+      default: ''
+    },
+    internalScore: {
+      type: Number,
+      default: 78,
+      min: 0,
+      max: 100
+    },
+    leaveBalances: {
+      medical: { type: Number, default: 10 },
+      academic: { type: Number, default: 8 },
+      duty: { type: Number, default: 10 },
+      personal: { type: Number, default: 5 }
+    },
+    biometricConsent: {
+      consented: { type: Boolean, default: false },
+      consentedAt: { type: Date, default: null },
+      method: { type: String, enum: ['None', 'Face', 'WebAuthn'], default: 'None' },
+      faceDescriptorHash: { type: String, default: '' }
+    },
+    // Security: Account Lockout, 2FA / OTP & Password Reset
+    failedLoginAttempts: { type: Number, default: 0 },
+    lockUntil: { type: Date, default: null },
+    twoFactorEnabled: { type: Boolean, default: false },
+    emailOtpHash: { type: String, default: '' },
+    emailOtpExpires: { type: Date, default: null },
+    resetTokenHash: { type: String, default: '' },
+    resetTokenExpires: { type: Date, default: null },
+    lastLoginIp: { type: String, default: '' },
+    lastLoginAt: { type: Date, default: null }
   },
   {
     timestamps: true
   }
 );
 
-// Indexes for faster lookups and filter combos
 studentSchema.index({ department: 1, semester: 1, section: 1 });
+studentSchema.index({ campusId: 1, department: 1 });
 
-// Compare password method
 studentSchema.methods.comparePassword = async function (enteredPassword) {
   if (!this.passwordHash) return false;
   return bcrypt.compare(enteredPassword, this.passwordHash);
 };
 
-// Static helper to hash password
 studentSchema.statics.hashPassword = async function (plainPassword) {
   const salt = await bcrypt.genSalt(10);
   return bcrypt.hash(plainPassword, salt);
 };
 
-// Remove passwordHash from serialized output
 studentSchema.methods.toJSON = function () {
   const student = this.toObject();
   delete student.passwordHash;
+  delete student.emailOtpHash;
+  delete student.resetTokenHash;
+  if (student.biometricConsent) {
+    delete student.biometricConsent.faceDescriptorHash;
+  }
   return student;
 };
 
-const Student = mongoose.model('Student', studentSchema);
-module.exports = Student;
+module.exports = mongoose.model('Student', studentSchema);

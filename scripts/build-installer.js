@@ -85,15 +85,15 @@ execFileSync(
 
 fs.writeFileSync(
   path.join(outDir, 'INSTALL-GUIDE.txt'),
-  `Smart Attendance Monitoring & Analytics System v2.0.0
-======================================================
+  `Smart Academic Attendance & Student Monitoring Ecosystem v3.0.0
+==================================================================
 
 1. Run Smart-Attendance-Setup.exe (or Smart-Attendance-Setup.exe /Q for silent install)
    to install the application into:
    %LOCALAPPDATA%\\SmartAttendance
 
 2. The installer automatically:
-   - Extracts the bundled Node.js runtime, server, and web client
+   - Extracts the bundled Node.js runtime, modular server, and PWA web client
    - Generates a cryptographically random JWT_SECRET in .env
    - Creates Desktop and Start Menu shortcuts
    - Launches SmartAttendance.exe and opens http://localhost:5050
@@ -105,8 +105,10 @@ fs.writeFileSync(
 
 4. Demo Accounts (auto-seeded on fresh database):
    - Admin:   admin@college.edu / admin123
+   - HoD:     hod.cse@college.edu / hod123
    - Teacher: prof.sharma@college.edu / teacher123
    - Student: 1MS21CS001 / student123
+   - Parent:  parent.aarav@college.edu / parent123
 `,
   'utf8'
 );

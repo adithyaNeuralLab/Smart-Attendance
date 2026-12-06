@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
+  <link rel="manifest" href="/manifest.webmanifest">
   <script src="js/core/theme-init.js"></script>
   <title>Mark Attendance | Smart Attendance Monitoring System</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎓</text></svg>">
@@ -83,12 +84,18 @@
       </header>
 
       <main id="main-content" class="page-body">
-        <div class="page-header-row">
+        <div class="page-header-row" style="flex-wrap:wrap; gap:10px;">
           <div class="page-titles">
             <h3>Attendance Marking Terminal</h3>
-            <p>Select subject and date to load student roster, toggle statuses, and save to MongoDB</p>
+            <p>Select subject and date to load student roster, toggle statuses, and save to MongoDB (with Offline Queue support)</p>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <span class="badge badge-info" id="offlineQueueBadge" style="display:none;">0 queued offline</span>
+            <button type="button" id="syncOfflineBtn" class="btn btn-secondary btn-sm" style="display:none;"><i class="fas fa-rotate" aria-hidden="true"></i> Sync Offline Queue</button>
           </div>
         </div>
+
+        <div id="todayTimetableQuickBar" style="display:none; margin-bottom:14px; padding:12px 16px; background:var(--surface-card); border:1px solid var(--border-color); border-radius:var(--radius-md); flex-wrap:wrap; align-items:center; gap:8px;"></div>
 
         <div class="filter-card">
           <div class="filter-grid">
@@ -230,7 +237,10 @@
   <script src="js/core/toast.js"></script>
   <script src="js/core/modal.js"></script>
   <script src="js/core/api.js"></script>
+  <script src="js/core/nav.js"></script>
   <script src="js/core/auth.js"></script>
+  <script src="js/core/offline-sync.js"></script>
+  <script src="js/core/realtime.js"></script>
   <script src="js/pages/attendance.js"></script>
 </body>
 </html>

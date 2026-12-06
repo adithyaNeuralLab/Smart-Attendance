@@ -10,6 +10,8 @@
   if (token && user) {
     if (user.role === 'student') {
       window.location.replace('student-dashboard.html');
+    } else if (user.role === 'parent') {
+      window.location.replace('parent-dashboard.html');
     } else {
       window.location.replace('dashboard.html');
     }

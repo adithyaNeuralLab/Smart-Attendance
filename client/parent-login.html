@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <script src="js/core/theme-init.js"></script>
+  <title>Parent / Guardian Login | Smart Attendance System</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎓</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="login-page-body">
+  <div class="login-bg-glow" aria-hidden="true"></div>
+
+  <main class="login-container">
+    <div class="login-header" style="background: linear-gradient(135deg, #065f46 0%, #059669 100%);">
+      <div class="login-logo" aria-hidden="true"><i class="fas fa-people-roof"></i></div>
+      <h2>Parent &amp; Guardian Portal</h2>
+      <p>Monitor your ward's attendance, alerts, and leave approvals</p>
+    </div>
+
+    <div class="login-body">
+      <div id="parentLoginAlert" class="login-alert" role="alert"></div>
+
+      <form id="parentLoginForm" autocomplete="on">
+        <div class="form-group" style="margin-bottom: 18px;">
+          <label for="parentEmail"><i class="far fa-envelope" aria-hidden="true"></i> Guardian Email Address</label>
+          <input type="email" id="parentEmail" class="form-control" placeholder="parent.aarav@college.edu" required autocomplete="email">
+        </div>
+
+        <div class="form-group" style="margin-bottom: 22px;">
+          <label for="parentPassword"><i class="fas fa-lock" aria-hidden="true"></i> Password</label>
+          <input type="password" id="parentPassword" class="form-control" placeholder="Enter your password" required autocomplete="current-password">
+        </div>
+
+        <button type="submit" id="parentLoginSubmitBtn" class="btn btn-success" style="width: 100%; padding: 12px; font-size: 15px;">
+          <i class="fas fa-arrow-right-to-bracket" aria-hidden="true"></i> Sign In to Guardian Portal
+        </button>
+      </form>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top: 16px;">
+        <a href="login.html" style="font-size: 13.5px; font-weight: 600; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px;">
+          <i class="fas fa-arrow-left" aria-hidden="true"></i> Login Selection
+        </a>
+        <button type="button" id="openForgotPwdBtn" class="btn btn-secondary btn-sm" style="font-size:12px;">Forgot Password?</button>
+      </div>
+
+      <div class="quick-demo-accounts">
+        <div class="quick-demo-title"><i class="fas fa-bolt" style="color:#f59e0b;" aria-hidden="true"></i> Quick Guardian Demo:</div>
+        <div class="demo-buttons-row">
+          <button type="button" class="demo-btn" data-demo-parent-email="parent.aarav@college.edu" data-demo-parent-pass="parent123">
+            Aarav's Guardian (parent123)
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="toast-container" class="toast-container" role="region" aria-label="Notifications"></div>
+  <script src="js/core/utils.js"></script>
+  <script src="js/core/theme.js"></script>
+  <script src="js/core/toast.js"></script>
+  <script src="js/core/api.js"></script>
+  <script src="js/core/login-security.js"></script>
+  <script src="js/pages/parent-login.js"></script>
+</body>
+</html>

@@ -24,7 +24,7 @@ const startServer = async (options = {}) => {
   await new Promise((resolve) => {
     server.listen(port, '127.0.0.1', () => {
       console.log('====================================================');
-      console.log('Smart Attendance Monitoring & Analytics System v2.0.0');
+      console.log('Smart Academic Attendance & Student Monitoring Ecosystem v3.0.0');
       console.log(`URL: http://localhost:${port}`);
       console.log(`Environment: ${env.NODE_ENV}`);
       console.log('====================================================');

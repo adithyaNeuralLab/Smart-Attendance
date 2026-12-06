@@ -1,8 +1,10 @@
 const AttendanceSession = require('../models/AttendanceSession');
 const AttendanceRecord = require('../models/AttendanceRecord');
 const Subject = require('../models/Subject');
+const Student = require('../models/Student');
 const Teacher = require('../models/Teacher');
 const LeaveRequest = require('../models/LeaveRequest');
+const FacultySubstitution = require('../models/FacultySubstitution');
 const {
   isValidObjectId,
   isValidDateString,
@@ -10,6 +12,8 @@ const {
   VALID_ATTENDANCE_STATUSES
 } = require('../middleware/validate');
 const { recordAudit } = require('../utils/auditLogger');
+const eventBus = require('../utils/eventBus');
+const { sendNotification } = require('../services/notificationService');
 
 const toDateString = (dateInput) => {
   if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateInput.trim())) {
@@ -20,31 +24,41 @@ const toDateString = (dateInput) => {
     const today = new Date();
     return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
   }
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
 /**
- * Verify that a teacher is authorized to modify attendance for a given subject
- * (Admins are always authorized; unassigned subjects are open to teachers).
+ * Verify that user is authorized to mark/modify attendance for a subject on dateString:
+ * Admin/HoD/Coordinator -> allowed; unassigned subject -> allowed;
+ * Assigned teacher OR active substitute faculty on that date -> allowed.
  */
-async function ensureSubjectAccess(user, subject) {
+async function ensureSubjectAccess(user, subject, dateString = '') {
   if (!user) return false;
-  if (user.role === 'admin') return true;
+  if (user.role === 'admin' || user.role === 'hod' || user.role === 'coordinator') return true;
   if (!subject.teacherId) return true;
+
   const teacher = await Teacher.findOne({ $or: [{ userId: user._id }, { email: user.email }] });
   if (!teacher) return false;
-  return String(subject.teacherId) === String(teacher._id);
+  if (String(subject.teacherId) === String(teacher._id)) return true;
+
+  if (dateString) {
+    const sub = await FacultySubstitution.findOne({
+      subjectId: subject._id,
+      dateString,
+      substituteTeacherId: teacher._id,
+      status: 'Active'
+    });
+    if (sub) return true;
+  }
+  return false;
 }
 
-// @desc    Record or update attendance session with student marks
-// @route   POST /api/attendance/sessions
-// @access  Private (Teacher or Admin)
+exports.ensureSubjectAccess = ensureSubjectAccess;
+exports.toDateString = toDateString;
+
 exports.saveAttendanceSession = async (req, res, next) => {
   try {
-    const { subjectId, date, records, remarks } = req.body;
+    const { subjectId, date, records, remarks, markingMode = 'Manual' } = req.body;
 
     if (!subjectId || !date || !Array.isArray(records) || records.length === 0) {
       return res.status(400).json({
@@ -59,10 +73,7 @@ exports.saveAttendanceSession = async (req, res, next) => {
 
     const inputDate = new Date(date);
     if (Number.isNaN(inputDate.getTime())) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid date provided.'
-      });
+      return res.status(400).json({ success: false, message: 'Invalid date provided.' });
     }
 
     const today = new Date();
@@ -76,21 +87,18 @@ exports.saveAttendanceSession = async (req, res, next) => {
 
     const subject = await Subject.findById(subjectId);
     if (!subject) {
-      return res.status(404).json({
-        success: false,
-        message: 'Subject not found'
-      });
+      return res.status(404).json({ success: false, message: 'Subject not found' });
     }
 
-    const allowed = await ensureSubjectAccess(req.user, subject);
+    const dateString = toDateString(typeof date === 'string' && isValidDateString(date) ? date : inputDate);
+    const allowed = await ensureSubjectAccess(req.user, subject, dateString);
     if (!allowed) {
       return res.status(403).json({
         success: false,
-        message: 'Access denied. You are not assigned to mark attendance for this subject.'
+        message: 'Access denied. You are not assigned (or substituted) to mark attendance for this subject.'
       });
     }
 
-    // Validate every student record before writing
     for (const rec of records) {
       if (!rec || !isValidObjectId(String(rec.studentId))) {
         return res.status(400).json({
@@ -106,8 +114,6 @@ exports.saveAttendanceSession = async (req, res, next) => {
       }
     }
 
-    const dateString = toDateString(typeof date === 'string' && isValidDateString(date) ? date : inputDate);
-
     let presentCount = 0;
     let absentCount = 0;
     let leaveCount = 0;
@@ -118,11 +124,7 @@ exports.saveAttendanceSession = async (req, res, next) => {
       else if (rec.status === 'Leave') leaveCount++;
     }
 
-    let session = await AttendanceSession.findOne({
-      subjectId: subject._id,
-      dateString
-    });
-
+    let session = await AttendanceSession.findOne({ subjectId: subject._id, dateString });
     let isNewSession = false;
     const cleanRemarks = asCleanString(remarks || '', 300);
 
@@ -130,12 +132,14 @@ exports.saveAttendanceSession = async (req, res, next) => {
       isNewSession = true;
       session = new AttendanceSession({
         subjectId: subject._id,
+        campusId: subject.campusId || null,
         date: inputDate,
         dateString,
         department: subject.department,
         semester: subject.semester,
         section: subject.section,
         markedBy: req.user._id,
+        markingMode,
         totalStudents: records.length,
         presentCount,
         absentCount,
@@ -153,28 +157,70 @@ exports.saveAttendanceSession = async (req, res, next) => {
       await session.save();
     }
 
-    const bulkOps = records.map((rec) => ({
-      updateOne: {
-        filter: {
-          sessionId: session._id,
-          studentId: rec.studentId
-        },
-        update: {
-          $set: {
-            subjectId: subject._id,
-            date: inputDate,
-            dateString,
-            status: rec.status,
-            remarks: asCleanString(rec.remarks || '', 200),
-            markedAt: new Date()
-          }
-        },
-        upsert: true
-      }
-    }));
+    // Track change history for updates & send absence alerts on new absences
+    const existingRecords = await AttendanceRecord.find({ sessionId: session._id });
+    const existingMap = new Map(existingRecords.map((er) => [String(er.studentId), er]));
+    const newlyAbsentIds = [];
 
-    if (bulkOps.length > 0) {
-      await AttendanceRecord.bulkWrite(bulkOps);
+    for (const rec of records) {
+      const prev = existingMap.get(String(rec.studentId));
+      const updateDoc = {
+        subjectId: subject._id,
+        date: inputDate,
+        dateString,
+        status: rec.status,
+        markingMethod: markingMode === 'OfflineSync' ? 'OfflineSync' : 'Manual',
+        remarks: asCleanString(rec.remarks || '', 200),
+        markedAt: new Date()
+      };
+
+      if (prev && prev.status !== rec.status) {
+        await AttendanceRecord.findByIdAndUpdate(prev._id, {
+          $set: updateDoc,
+          $push: {
+            changeHistory: {
+              previousStatus: prev.status,
+              newStatus: rec.status,
+              changedBy: req.user._id,
+              changedByName: req.user.name,
+              reason: cleanRemarks || 'Session edit',
+              changedAt: new Date()
+            }
+          }
+        });
+      } else {
+        await AttendanceRecord.findOneAndUpdate(
+          { sessionId: session._id, studentId: rec.studentId },
+          { $set: updateDoc },
+          { upsert: true, runValidators: true }
+        );
+      }
+
+      if (rec.status === 'Absent' && (!prev || prev.status !== 'Absent')) {
+        newlyAbsentIds.push(rec.studentId);
+      }
+    }
+
+    // Dispatch automated absence notifications asynchronously (non-blocking in test/prod)
+    if (newlyAbsentIds.length > 0 && newlyAbsentIds.length <= 40) {
+      Student.find({ _id: { $in: newlyAbsentIds } })
+        .select('name usn email parentEmail')
+        .lean()
+        .then((absentStudents) => {
+          for (const st of absentStudents) {
+            sendNotification({
+              recipientId: st._id,
+              recipientRole: 'student',
+              recipientName: st.name,
+              recipientContact: st.email,
+              channels: ['inApp', 'email'],
+              category: 'Absence',
+              title: `Absence Recorded: ${subject.subjectCode}`,
+              message: `You were marked Absent in ${subject.subjectCode} (${subject.subjectName}) on ${dateString}.`
+            });
+          }
+        })
+        .catch(() => {});
     }
 
     await recordAudit({
@@ -183,6 +229,15 @@ exports.saveAttendanceSession = async (req, res, next) => {
       targetType: 'AttendanceSession',
       targetId: session._id,
       details: `${subject.subjectCode} on ${dateString} (P:${presentCount}, A:${absentCount}, L:${leaveCount})`
+    });
+
+    eventBus.broadcast('attendance_updated', {
+      sessionId: session._id,
+      subjectCode: subject.subjectCode,
+      dateString,
+      presentCount,
+      absentCount,
+      leaveCount
     });
 
     const populatedSession = await AttendanceSession.findById(session._id)
@@ -201,9 +256,6 @@ exports.saveAttendanceSession = async (req, res, next) => {
   }
 };
 
-// @desc    Get attendance sessions with filtering
-// @route   GET /api/attendance/sessions
-// @access  Private (Teacher or Admin)
 exports.getAttendanceSessions = async (req, res, next) => {
   try {
     const { subjectId, date, startDate, endDate, department, semester, section } = req.query;
@@ -235,19 +287,12 @@ exports.getAttendanceSessions = async (req, res, next) => {
       .sort({ dateString: -1, createdAt: -1 })
       .limit(200);
 
-    res.status(200).json({
-      success: true,
-      count: sessions.length,
-      data: sessions
-    });
+    res.status(200).json({ success: true, count: sessions.length, data: sessions });
   } catch (err) {
     next(err);
   }
 };
 
-// @desc    Get a single attendance session with full student record marks
-// @route   GET /api/attendance/sessions/:id
-// @access  Private (Teacher or Admin)
 exports.getSessionById = async (req, res, next) => {
   try {
     const session = await AttendanceSession.findById(req.params.id)
@@ -255,55 +300,31 @@ exports.getSessionById = async (req, res, next) => {
       .populate('markedBy', 'name email role');
 
     if (!session) {
-      return res.status(404).json({
-        success: false,
-        message: 'Attendance session not found'
-      });
+      return res.status(404).json({ success: false, message: 'Attendance session not found' });
     }
 
     const records = await AttendanceRecord.find({ sessionId: session._id })
       .populate('studentId', 'name usn email phone department semester section');
 
-    // Sort cleanly by USN in JS since Mongoose sort on populated path isn't applied at DB level
-    records.sort((a, b) => {
-      const usnA = a.studentId?.usn || '';
-      const usnB = b.studentId?.usn || '';
-      return usnA.localeCompare(usnB);
-    });
+    records.sort((a, b) => (a.studentId?.usn || '').localeCompare(b.studentId?.usn || ''));
 
-    res.status(200).json({
-      success: true,
-      data: {
-        session,
-        records
-      }
-    });
+    res.status(200).json({ success: true, data: { session, records } });
   } catch (err) {
     next(err);
   }
 };
 
-// @desc    Check if session exists for a subject and date (+ approved leaves on that date)
-// @route   GET /api/attendance/check
-// @access  Private (Teacher or Admin)
 exports.checkExistingSession = async (req, res, next) => {
   try {
     const { subjectId, date } = req.query;
-
     if (!subjectId || !date) {
-      return res.status(400).json({
-        success: false,
-        message: 'Please provide subjectId and date query parameters'
-      });
+      return res.status(400).json({ success: false, message: 'Please provide subjectId and date query parameters' });
     }
-
     if (!isValidObjectId(String(subjectId))) {
       return res.status(400).json({ success: false, message: 'Invalid subjectId parameter.' });
     }
 
     const dateString = toDateString(date);
-
-    // Fetch approved leave requests covering this date (for subject or all subjects)
     const approvedLeaves = await LeaveRequest.find({
       status: 'Approved',
       startDate: { $lte: dateString },
@@ -336,19 +357,13 @@ exports.checkExistingSession = async (req, res, next) => {
       success: true,
       exists: true,
       approvedLeaves: approvedLeaveStudentIds,
-      data: {
-        session,
-        records
-      }
+      data: { session, records }
     });
   } catch (err) {
     next(err);
   }
 };
 
-// @desc    Update single or multiple records for an existing session
-// @route   PUT /api/attendance/sessions/:id
-// @access  Private (Teacher or Admin)
 exports.updateSessionRecords = async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -356,35 +371,42 @@ exports.updateSessionRecords = async (req, res, next) => {
 
     const session = await AttendanceSession.findById(id);
     if (!session) {
-      return res.status(404).json({
-        success: false,
-        message: 'Attendance session not found'
-      });
+      return res.status(404).json({ success: false, message: 'Attendance session not found' });
     }
 
     const subject = await Subject.findById(session.subjectId);
-    if (subject && !(await ensureSubjectAccess(req.user, subject))) {
+    if (subject && !(await ensureSubjectAccess(req.user, subject, session.dateString))) {
       return res.status(403).json({
         success: false,
         message: 'Access denied. You are not assigned to update attendance for this subject.'
       });
     }
 
-    if (remarks !== undefined) {
-      session.remarks = asCleanString(remarks, 300);
-    }
+    if (remarks !== undefined) session.remarks = asCleanString(remarks, 300);
 
     if (records && Array.isArray(records)) {
       for (const rec of records) {
         if (!rec || !isValidObjectId(String(rec.studentId)) || !VALID_ATTENDANCE_STATUSES.has(rec.status)) {
-          return res.status(400).json({
-            success: false,
-            message: 'Invalid studentId or status in records array.'
-          });
+          return res.status(400).json({ success: false, message: 'Invalid studentId or status in records array.' });
         }
       }
 
       for (const rec of records) {
+        const existing = await AttendanceRecord.findOne({ sessionId: session._id, studentId: rec.studentId });
+        const pushObj =
+          existing && existing.status !== rec.status
+            ? {
+                changeHistory: {
+                  previousStatus: existing.status,
+                  newStatus: rec.status,
+                  changedBy: req.user._id,
+                  changedByName: req.user.name,
+                  reason: asCleanString(remarks || 'Session record update', 200),
+                  changedAt: new Date()
+                }
+              }
+            : null;
+
         await AttendanceRecord.findOneAndUpdate(
           { sessionId: session._id, studentId: rec.studentId },
           {
@@ -395,7 +417,8 @@ exports.updateSessionRecords = async (req, res, next) => {
               status: rec.status,
               remarks: asCleanString(rec.remarks || '', 200),
               markedAt: new Date()
-            }
+            },
+            ...(pushObj ? { $push: pushObj } : {})
           },
           { upsert: true, runValidators: true }
         );
@@ -410,7 +433,6 @@ exports.updateSessionRecords = async (req, res, next) => {
       let absent = 0;
       let leave = 0;
       let total = 0;
-
       counts.forEach((c) => {
         total += c.count;
         if (c._id === 'Present') present = c.count;
@@ -426,6 +448,7 @@ exports.updateSessionRecords = async (req, res, next) => {
     }
 
     await session.save();
+    eventBus.broadcast('attendance_updated', { sessionId: session._id, dateString: session.dateString });
 
     await recordAudit({
       req,
@@ -435,31 +458,21 @@ exports.updateSessionRecords = async (req, res, next) => {
       details: `Updated session on ${session.dateString}`
     });
 
-    res.status(200).json({
-      success: true,
-      message: 'Session attendance updated successfully',
-      data: session
-    });
+    res.status(200).json({ success: true, message: 'Session attendance updated successfully', data: session });
   } catch (err) {
     next(err);
   }
 };
 
-// @desc    Delete an attendance session and its records
-// @route   DELETE /api/attendance/sessions/:id
-// @access  Private (Admin or Subject Teacher)
 exports.deleteSession = async (req, res, next) => {
   try {
     const session = await AttendanceSession.findById(req.params.id);
     if (!session) {
-      return res.status(404).json({
-        success: false,
-        message: 'Attendance session not found'
-      });
+      return res.status(404).json({ success: false, message: 'Attendance session not found' });
     }
 
     const subject = await Subject.findById(session.subjectId);
-    if (subject && !(await ensureSubjectAccess(req.user, subject))) {
+    if (subject && !(await ensureSubjectAccess(req.user, subject, session.dateString))) {
       return res.status(403).json({
         success: false,
         message: 'Access denied. Only an administrator or the assigned subject teacher can delete this session.'
@@ -477,10 +490,7 @@ exports.deleteSession = async (req, res, next) => {
       details: `Deleted session for ${subject ? subject.subjectCode : session.subjectId} on ${session.dateString}`
     });
 
-    res.status(200).json({
-      success: true,
-      message: 'Attendance session and its records deleted successfully.'
-    });
+    res.status(200).json({ success: true, message: 'Attendance session and its records deleted successfully.' });
   } catch (err) {
     next(err);
   }

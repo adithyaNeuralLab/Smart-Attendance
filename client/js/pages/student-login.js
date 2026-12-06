@@ -44,6 +44,10 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
+  if (typeof bindForgotPasswordTrigger === 'function') {
+    bindForgotPasswordTrigger('#openForgotPwdBtn');
+  }
+
   if (form) {
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -73,7 +77,13 @@ document.addEventListener('DOMContentLoaded', () => {
           throw new Error(data.message || 'Invalid USN or password');
         }
 
+        if ((data.requiresTwoFactor || data.requires2FA) && data.challengeToken) {
+          promptTwoFactorChallenge(data.challengeToken, 'student-dashboard.html', data.message);
+          return;
+        }
+
         setToken(data.token);
+        if (data.refreshToken) localStorage.setItem('refreshToken', data.refreshToken);
         setUser(data.user);
         window.location.href = 'student-dashboard.html';
       } catch (err) {

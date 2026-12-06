@@ -63,10 +63,11 @@
         </button>
       </form>
 
-      <div style="text-align: center; margin-top: 18px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top: 16px;">
         <a href="login.html" style="font-size: 13.5px; font-weight: 600; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px;">
-          <i class="fas fa-arrow-left" aria-hidden="true"></i> Return to Login Selection
+          <i class="fas fa-arrow-left" aria-hidden="true"></i> Login Selection
         </a>
+        <button type="button" id="openForgotPwdBtn" class="btn btn-secondary btn-sm" style="font-size:12px;">Forgot Password?</button>
       </div>
 
       <div class="quick-demo-accounts">
@@ -80,12 +81,15 @@
           <button type="button" class="demo-btn" data-demo-email="prof.suresh@college.edu" data-demo-pass="teacher123">
             Prof. Suresh (ISE)
           </button>
+          <button type="button" class="demo-btn" data-demo-email="hod.cse@college.edu" data-demo-pass="hod123">
+            HoD (CSE)
+          </button>
           <button type="button" class="demo-btn" data-demo-email="admin@college.edu" data-demo-pass="admin123">
             Admin
           </button>
         </div>
         <small style="color:var(--text-muted); font-size:11px; display:block; margin-top:6px; text-align:center;">
-          Default demo password: <code>teacher123</code> / <code>admin123</code>
+          Demo passwords: <code>teacher123</code> / <code>hod123</code> / <code>admin123</code>
         </small>
       </div>
     </div>
@@ -96,6 +100,7 @@
   <script src="js/core/theme.js"></script>
   <script src="js/core/toast.js"></script>
   <script src="js/core/api.js"></script>
+  <script src="js/core/login-security.js"></script>
   <script src="js/pages/teacher-login.js"></script>
 </body>
 </html>

@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
+  <link rel="manifest" href="/manifest.webmanifest">
   <script src="js/core/theme-init.js"></script>
   <title>Settings &amp; Security | Smart Attendance Monitoring System</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎓</text></svg>">
@@ -101,6 +102,42 @@
             </div>
           </form>
         </div>
+
+        <!-- Two-Factor Authentication & Notification Channels -->
+        <div class="filter-card">
+          <h3 style="font-size:16px; font-weight:700; margin-bottom:8px;"><i class="fas fa-shield-halved" style="color:var(--success-color);" aria-hidden="true"></i> Two-Factor Authentication (2FA) &amp; Notifications</h3>
+          <p style="font-size:13px; color:var(--text-muted); margin-bottom:12px;">Protect logins with Authenticator TOTP or Email OTP verification.</p>
+          <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:14px;">
+            <button type="button" id="setup2faBtn" class="btn btn-secondary btn-sm">Generate TOTP Secret</button>
+            <button type="button" id="enable2faBtn" class="btn btn-success btn-sm">Enable 2FA</button>
+            <button type="button" id="disable2faBtn" class="btn btn-danger btn-sm">Disable 2FA</button>
+            <span class="badge badge-info" id="twoFaStatusBadge">2FA Status: Checking...</span>
+          </div>
+          <div id="totpSecretBox" style="display:none; padding:10px 12px; background:var(--surface-subtle); border-radius:8px; font-family:monospace; font-size:12px; margin-bottom:14px;"></div>
+
+          <form id="notifPrefsForm" style="display:flex; flex-wrap:wrap; gap:14px; align-items:center; border-top:1px solid var(--border-color); padding-top:14px;">
+            <span style="font-weight:600; font-size:13px;">Alert Channels:</span>
+            <label style="font-size:13px;"><input type="checkbox" id="prefEmail" checked> Email</label>
+            <label style="font-size:13px;"><input type="checkbox" id="prefSms"> SMS</label>
+            <label style="font-size:13px;"><input type="checkbox" id="prefWhatsapp"> WhatsApp</label>
+            <label style="font-size:13px;"><input type="checkbox" id="prefInApp" checked> In-App / Push</label>
+            <button type="submit" class="btn btn-primary btn-sm">Save Alert Preferences</button>
+          </form>
+        </div>
+
+        <!-- Active Device Sessions -->
+        <div class="table-card">
+          <div class="table-card-header">
+            <div class="table-card-title"><i class="fas fa-laptop" style="color:var(--primary-500);" aria-hidden="true"></i><span>Active Devices &amp; Sessions</span></div>
+            <button type="button" id="refreshSessionsBtn" class="btn btn-secondary btn-sm">Refresh</button>
+          </div>
+          <div class="table-responsive" tabindex="0">
+            <table class="data-table">
+              <thead><tr><th>Device / Agent</th><th>IP Address</th><th>Last Active</th><th style="text-align:right;">Action</th></tr></thead>
+              <tbody id="activeSessionsBody"><tr><td colspan="4" style="text-align:center; padding:18px;">Loading active sessions...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
       </main>
     </div>
   </div>
@@ -111,6 +148,7 @@
   <script src="js/core/toast.js"></script>
   <script src="js/core/modal.js"></script>
   <script src="js/core/api.js"></script>
+  <script src="js/core/nav.js"></script>
   <script src="js/core/auth.js"></script>
   <script src="js/pages/settings.js"></script>
 </body>

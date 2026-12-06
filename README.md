@@ -170,3 +170,10 @@ npm audit
 | **Student (Low Tier)** | `1MS21CS018` | `student123` | `student-login.html` |
 | **Student (Critical Tier)** | `1MS21CS020` | `student123` | `student-login.html` |
 | **Parent / Guardian (Ward: `1MS21CS001`)** | `parent.aarav@college.edu` | `parent123` | `parent-login.html` |
+
+---
+
+## License
+
+This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for full details.
+

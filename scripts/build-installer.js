@@ -48,6 +48,10 @@ copyRecursive(path.join(rootDir, 'server'), path.join(stageDir, 'server'));
 copyRecursive(path.join(rootDir, 'client'), path.join(stageDir, 'client'));
 fs.copyFileSync(path.join(rootDir, 'package.json'), path.join(stageDir, 'package.json'));
 fs.copyFileSync(path.join(rootDir, '.env.example'), path.join(stageDir, '.env.example'));
+if (fs.existsSync(path.join(rootDir, 'LICENSE'))) {
+  fs.copyFileSync(path.join(rootDir, 'LICENSE'), path.join(stageDir, 'LICENSE'));
+  fs.copyFileSync(path.join(rootDir, 'LICENSE'), path.join(outDir, 'LICENSE'));
+}
 
 const runtimeDir = path.join(stageDir, 'runtime');
 fs.mkdirSync(runtimeDir, { recursive: true });

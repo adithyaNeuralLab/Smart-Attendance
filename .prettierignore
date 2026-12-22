@@ -1,0 +1,10 @@
+node_modules/
+package-lock.json
+.mongo_data/
+backups/
+uploads/
+installer/
+*.min.js
+*.min.css
+*.md
+Smart_Attendance_15_Day_Roadmap_Prompts.txt

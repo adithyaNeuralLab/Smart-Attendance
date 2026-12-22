@@ -9,6 +9,7 @@ require('dotenv').config({ path: serverEnvPath });
 
 const NODE_ENV = process.env.NODE_ENV || 'development';
 const PORT = Number(process.env.PORT) || 5050;
+const HOST = process.env.HOST || '127.0.0.1';
 
 // Never use a hardcoded static JWT secret in source code.
 // In production without ALLOW_EPHEMERAL_JWT=true, require JWT_SECRET explicitly.
@@ -32,14 +33,25 @@ const corsOrigins = process.env.CORS_ORIGINS
   ? process.env.CORS_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean)
   : defaultOrigins;
 
+const parseBoolean = (val, defaultValue) => {
+  if (val === undefined || val === '') return defaultValue;
+  return String(val).toLowerCase() === 'true';
+};
+
 module.exports = {
   NODE_ENV,
   PORT,
+  HOST,
   MONGODB_URI: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/smart_attendance',
   MONGO_DATA_DIR: process.env.MONGO_DATA_DIR || '',
   JWT_SECRET: jwtSecret,
   JWT_EXPIRE: process.env.JWT_EXPIRE || '7d',
   CORS_ORIGINS: corsOrigins,
   RATE_LIMIT_MAX_AUTH: Number(process.env.RATE_LIMIT_MAX_AUTH) || 30,
-  RATE_LIMIT_MAX_API: Number(process.env.RATE_LIMIT_MAX_API) || 500
+  RATE_LIMIT_MAX_API: Number(process.env.RATE_LIMIT_MAX_API) || 500,
+  LOG_LEVEL: process.env.LOG_LEVEL || (NODE_ENV === 'test' ? 'silent' : 'info'),
+  HEALTH_MIN_FREE_DISK_MB: Number(process.env.HEALTH_MIN_FREE_DISK_MB) || 50,
+  ENABLE_LEGACY_API_ALIAS: parseBoolean(process.env.ENABLE_LEGACY_API_ALIAS, true),
+  ENABLE_API_DOCS: parseBoolean(process.env.ENABLE_API_DOCS, true),
+  API_DEPRECATION_SUNSET: process.env.API_DEPRECATION_SUNSET || 'Wed, 31 Dec 2027 23:59:59 GMT'
 };

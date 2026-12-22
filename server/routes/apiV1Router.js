@@ -1,0 +1,61 @@
+const express = require('express');
+const { getApiHealth } = require('../controllers/systemController');
+const { AppError, ERROR_CODES } = require('../utils/AppError');
+
+const authRoutes = require('./authRoutes');
+const studentRoutes = require('./studentRoutes');
+const teacherRoutes = require('./teacherRoutes');
+const subjectRoutes = require('./subjectRoutes');
+const attendanceRoutes = require('./attendanceRoutes');
+const attendanceModeRoutes = require('./attendanceModeRoutes');
+const analyticsRoutes = require('./analyticsRoutes');
+const reportRoutes = require('./reportRoutes');
+const leaveRoutes = require('./leaveRoutes');
+const auditRoutes = require('./auditRoutes');
+const timetableRoutes = require('./timetableRoutes');
+const insightsRoutes = require('./insightsRoutes');
+const governanceRoutes = require('./governanceRoutes');
+const parentRoutes = require('./parentRoutes');
+const notificationRoutes = require('./notificationRoutes');
+const systemRoutes = require('./systemRoutes');
+
+const ROUTE_MOUNTS = [
+  { prefix: '/auth', router: authRoutes, tag: 'Auth' },
+  { prefix: '/students', router: studentRoutes, tag: 'Students' },
+  { prefix: '/teachers', router: teacherRoutes, tag: 'Teachers' },
+  { prefix: '/subjects', router: subjectRoutes, tag: 'Subjects' },
+  { prefix: '/attendance', router: attendanceRoutes, tag: 'Attendance' },
+  { prefix: '/attendance-modes', router: attendanceModeRoutes, tag: 'Attendance Modes' },
+  { prefix: '/analytics', router: analyticsRoutes, tag: 'Analytics' },
+  { prefix: '/reports', router: reportRoutes, tag: 'Reports' },
+  { prefix: '/leaves', router: leaveRoutes, tag: 'Leaves' },
+  { prefix: '/audit', router: auditRoutes, tag: 'Audit' },
+  { prefix: '/timetable', router: timetableRoutes, tag: 'Timetable' },
+  { prefix: '/insights', router: insightsRoutes, tag: 'Insights' },
+  { prefix: '/governance', router: governanceRoutes, tag: 'Governance' },
+  { prefix: '/parent', router: parentRoutes, tag: 'Parent' },
+  { prefix: '/notifications', router: notificationRoutes, tag: 'Notifications' },
+  { prefix: '/realtime', router: notificationRoutes, tag: 'Notifications' },
+  { prefix: '/system', router: systemRoutes, tag: 'System' }
+];
+
+const createApiRouter = () => {
+  const router = express.Router();
+
+  router.get('/health', getApiHealth);
+
+  for (const mount of ROUTE_MOUNTS) {
+    router.use(mount.prefix, mount.router);
+  }
+
+  router.use((req, res, next) => {
+    next(AppError.fromDefinition(ERROR_CODES.ROUTE_NOT_FOUND));
+  });
+
+  return router;
+};
+
+module.exports = {
+  createApiRouter,
+  ROUTE_MOUNTS
+};

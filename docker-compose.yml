@@ -1,0 +1,49 @@
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    ports:
+      - "${PORT:-5050}:5050"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 5050
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      MONGODB_URI: mongodb://mongo:27017/smart_attendance
+      JWT_SECRET: ${JWT_SECRET:-replace_with_a_64_char_random_secret_before_production_use}
+      JWT_EXPIRE: ${JWT_EXPIRE:-7d}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5050,http://127.0.0.1:5050}
+      HEALTH_MIN_FREE_DISK_MB: ${HEALTH_MIN_FREE_DISK_MB:-50}
+      ENABLE_LEGACY_API_ALIAS: ${ENABLE_LEGACY_API_ALIAS:-true}
+      ENABLE_API_DOCS: ${ENABLE_API_DOCS:-true}
+    volumes:
+      - app_uploads:/app/uploads
+      - app_backups:/app/backups
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5050/readyz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+volumes:
+  mongo_data:
+  app_uploads:
+  app_backups:

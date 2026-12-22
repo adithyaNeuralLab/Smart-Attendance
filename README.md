@@ -51,6 +51,14 @@ flowchart LR
 - **Enterprise Account Security**: Optional TOTP / Email OTP Two-Factor Authentication (`2FA`), failed-attempt account lockout, rotating refresh tokens, active device session revocation, suspicious IP login alerts, and email-verified password reset.
 - **Encrypted Database Backups (`AES-256-GCM`)**: Encrypted snapshots on disk with retention metadata, SHA-256 checksums, and admin-controlled verification/restore.
 
+### 7. Engineering Foundation & DevOps Modernization
+- **API Versioning (`/api/v1`)**: All REST routes are canonically mounted under `/api/v1`. Legacy `/api/*` paths remain available as backwards-compatible aliases returning standard `Deprecation: true`, `Sunset`, and `Link: </api/v1/...>; rel="successor-version"` headers.
+- **CSP-Compatible OpenAPI 3 Documentation (`/api/docs`)**: Interactive Swagger UI served strictly from `'self'` (zero inline `<script>` tags or `onclick=` handlers), backed by live OpenAPI 3.0.3 schema at `/api/docs/openapi.json` auto-documenting Auth, Attendance, Smart Modes, Leaves, Insights, Governance, and System routes.
+- **Structured JSON Logging (`pino` + `pino-http`)**: Every HTTP request carries an `X-Request-Id` correlation header (propagated in responses and error payloads), authenticated `userId` and `userRole`, and `latencyMs`. Passwords, JWTs, refresh tokens, OTP/TOTP secrets, `Authorization` headers, cookies, and sensitive query parameters are automatically redacted (`[REDACTED]`).
+- **Operational Health & Diagnostics Probes**: `GET /healthz` (liveness), `GET /readyz` (MongoDB live ping + disk free-space readiness check), and admin-only `GET /api/v1/system/info` (version, uptime, memory, DB status).
+- **Centralized Error Codes (`AppError`)**: Standardized machine-readable `code`, HTTP `status`, `i18nKey`, and `requestId` across API error responses.
+- **Containerization & CI Pipeline**: Multi-stage non-root `Dockerfile`, `docker-compose.yml` (`app` + `mongo:7` + persistent volumes + healthchecks), `.dockerignore`, ESLint + Prettier configs, and GitHub Actions CI (`.github/workflows/ci.yml`).
+
 ---
 
 ## Security & Vulnerability Hardening
@@ -76,13 +84,13 @@ smart-attendance-system/
 │   │   └── pages/                 # Dedicated page scripts (dashboard, attendance, smart-modes, timetable, insights, hod-portal, governance, parent-dashboard, etc.)
 │   └── *.html                     # Portals for Admin, HoD, Faculty, Student, and Parent
 ├── server/
-│   ├── config/                    # env.js, db.js (Local / Atlas / Embedded MongoDB fallback)
-│   ├── middleware/                # security.js, validate.js, authMiddleware.js, errorHandler.js
+│   ├── config/                    # env.js, db.js, openapi.js (OpenAPI 3.0.3 spec)
+│   ├── middleware/                # security.js, validate.js, authMiddleware.js, requestLogger.js, errorHandler.js
 │   ├── services/                  # eligibilityService.js, notificationService.js
-│   ├── utils/                     # attendanceMath, predictionEngine, cryptoSecurity, geoUtils, eventBus, csvExporter, auditLogger
+│   ├── utils/                     # AppError, logger (pino), attendanceMath, predictionEngine, cryptoSecurity, geoUtils, eventBus, csvExporter, auditLogger
 │   ├── models/                    # 22 Mongoose models (User, Student, Campus, TimetableSlot, EligibilityRule, QrAttendanceToken, BackupRecord, etc.)
-│   ├── controllers/               # auth, attendance, attendanceMode, timetable, insights, governance, leave, parent, notification, student, teacher, subject, analytics, report, audit
-│   ├── routes/                    # Modular Express routers mounted in app.js
+│   ├── controllers/               # auth, attendance, attendanceMode, timetable, insights, governance, leave, parent, notification, system, student, teacher, subject, analytics, report, audit
+│   ├── routes/                    # apiV1Router.js + modular Express routers mounted under /api/v1 and /api
 │   ├── scripts/seed.js            # Repeatable v3.0.0 demo dataset seeder
 │   ├── app.js
 │   └── server.js
@@ -90,7 +98,14 @@ smart-attendance-system/
 │   ├── unit.test.js               # Pure logic, CSV & validator unit tests
 │   ├── api.test.js                # Core v2 API & RBAC integration tests
 │   ├── security.test.js           # CSP, CORS, NoSQLi, ReDoS, IDOR & CSV injection tests
-│   └── v3_features.test.js        # QR+GPS, RFID, Biometric, Offline Sync, Signing, Multi-level Leave, AI, Governance, 2FA & SSE tests
+│   ├── v3_features.test.js        # QR+GPS, RFID, Biometric, Offline Sync, Signing, Multi-level Leave, AI, Governance, 2FA & SSE tests
+│   └── foundation.test.js         # API v1 versioning, OpenAPI CSP compliance, health/readiness probes, X-Request-Id, Pino redaction & AppError tests
+├── .github/workflows/ci.yml       # GitHub Actions CI (install, lint, test, npm audit --audit-level=high)
+├── Dockerfile                     # Multi-stage non-root production container
+├── docker-compose.yml             # App + MongoDB 7 + persistent volumes + healthchecks
+├── .dockerignore
+├── eslint.config.js               # ESLint v9 flat config
+├── .prettierrc.json               # Prettier formatting config
 ├── installer/
 │   ├── src/                       # Windows launcher & setup C#/PowerShell sources
 │   └── Smart-Attendance-Installer/
@@ -144,11 +159,63 @@ npm run build:installer
 
 ---
 
+## DevOps & Production Operations
+
+### Docker & Docker Compose
+Run the full stack (Node.js 20 Alpine non-root container + MongoDB 7 with persistent volumes and container healthchecks):
+
+```bash
+# Build and start app + MongoDB in detached mode
+JWT_SECRET="$(openssl rand -hex 32)" docker compose up -d --build
+
+# Inspect container status and structured JSON logs
+docker compose ps
+docker compose logs -f app
+
+# Stop stack (keep database & upload volumes)
+docker compose down
+```
+
+### API Versioning & Interactive OpenAPI 3 Docs
+- **Canonical API Base**: `/api/v1/*` (e.g., `POST /api/v1/auth/login`, `GET /api/v1/attendance/sessions`)
+- **Legacy Alias**: `/api/*` remains enabled by default (`ENABLE_LEGACY_API_ALIAS=true`) and attaches `Deprecation: true`, `Sunset`, and `Link` headers pointing to `/api/v1/*`.
+- **OpenAPI 3 UI**: Open `http://localhost:5050/api/docs/` (raw JSON spec at `/api/docs/openapi.json`). All Swagger UI assets are self-hosted to comply with strict `script-src 'self'` CSP.
+
+### Health, Readiness & System Info Probes
+| Endpoint | Auth | Purpose |
+|---|---|---|
+| `GET /healthz` | Public | Kubernetes/Docker liveness probe (`status: "ok"`, `uptimeSeconds`) |
+| `GET /readyz` | Public | Readiness probe verifying live MongoDB ping and free disk space (`200` / `503`) |
+| `GET /api/v1/health` | Public | Backwards-compatible service status payload |
+| `GET /api/v1/system/info` | Admin JWT | Runtime version, Node.js info, memory usage, uptime, and DB status |
+
+### Structured Logging & Request Correlation
+- Logs are emitted as structured JSON via **Pino** (`pino` + `pino-http`) with `requestId`, `userId`, `userRole`, and `latencyMs`.
+- Incoming safe `X-Request-Id` headers are preserved; otherwise a UUIDv4 is generated and returned on every HTTP response and error body.
+- Sensitive fields (`password`, `token`, `refreshToken`, `otp`, `totpSecret`, `Authorization`, `cookie`, and sensitive query params) are redacted automatically.
+
+### CI/CD, Linting & Code Formatting
+GitHub Actions (`.github/workflows/ci.yml`) automatically runs on pushes and pull requests:
+```bash
+npm ci
+npm run lint
+npm test
+npm audit --audit-level=high
+```
+
+---
+
 ## Automated Testing & Security Verification
 
-Run all 31 automated unit, API, security, and v3.0.0 ecosystem tests:
+Run all 38 automated unit, API, security, v3.0.0 ecosystem, and engineering foundation tests:
 ```powershell
 npm test
+```
+
+Run ESLint & Prettier checks:
+```powershell
+npm run lint
+npm run format:check
 ```
 
 Check package vulnerabilities:

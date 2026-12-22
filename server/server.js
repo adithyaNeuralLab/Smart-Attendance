@@ -2,48 +2,55 @@ const http = require('http');
 const env = require('./config/env');
 const app = require('./app');
 const { connectDB, disconnectDB } = require('./config/db');
+const { logger } = require('./utils/logger');
 const User = require('./models/User');
 const { seedData } = require('./scripts/seed');
 
 const startServer = async (options = {}) => {
   const port = options.port || env.PORT;
+  const host = options.host || env.HOST;
   await connectDB();
 
   try {
     const userCount = await User.countDocuments();
     if (userCount === 0) {
-      console.log('[Startup] Fresh database detected. Auto-seeding initial college demo data...');
+      logger.info('Fresh database detected. Auto-seeding initial college demo data...');
       await seedData(false);
     }
   } catch (seedErr) {
-    console.warn('[Startup Notice] Auto-seed check finished:', seedErr.message);
+    logger.warn({ err: seedErr }, 'Auto-seed check completed with notice');
   }
 
   const server = http.createServer(app);
 
   await new Promise((resolve) => {
-    server.listen(port, '127.0.0.1', () => {
-      console.log('====================================================');
-      console.log('Smart Academic Attendance & Student Monitoring Ecosystem v3.0.0');
-      console.log(`URL: http://localhost:${port}`);
-      console.log(`Environment: ${env.NODE_ENV}`);
-      console.log('====================================================');
+    server.listen(port, host, () => {
+      logger.info(
+        {
+          host,
+          port,
+          url: `http://${host === '0.0.0.0' ? 'localhost' : host}:${port}`,
+          docsUrl: `http://${host === '0.0.0.0' ? 'localhost' : host}:${port}/api/docs/`,
+          environment: env.NODE_ENV
+        },
+        'Smart Academic Attendance & Student Monitoring Ecosystem v3.0.0 started'
+      );
       resolve();
     });
   });
 
   process.on('unhandledRejection', (err) => {
-    console.error('UNHANDLED REJECTION! Shutting down gracefully...', err);
+    logger.fatal({ err }, 'UNHANDLED REJECTION! Shutting down gracefully...');
     server.close(() => {
       disconnectDB().finally(() => process.exit(1));
     });
   });
 
   const handleShutdown = async (signal) => {
-    console.log(`\nReceived ${signal}. Gracefully stopping server...`);
+    logger.info({ signal }, 'Gracefully stopping server...');
     server.close(async () => {
       await disconnectDB();
-      console.log('Database disconnected and server closed cleanly.');
+      logger.info('Database disconnected and server closed cleanly.');
       process.exit(0);
     });
   };
@@ -56,7 +63,7 @@ const startServer = async (options = {}) => {
 
 if (require.main === module) {
   startServer().catch((err) => {
-    console.error('Failed to start server:', err);
+    logger.fatal({ err }, 'Failed to start server');
     process.exit(1);
   });
 }

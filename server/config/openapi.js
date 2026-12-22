@@ -1,0 +1,580 @@
+const pkg = require('../../package.json');
+const { ROUTE_MOUNTS } = require('../routes/apiV1Router');
+
+const PUBLIC_AUTH_PATHS = new Set([
+  'POST /auth/login',
+  'POST /auth/teacher-login',
+  'POST /auth/parent-login',
+  'POST /auth/student-login',
+  'POST /auth/2fa/verify',
+  'POST /auth/refresh',
+  'POST /auth/forgot-password',
+  'POST /auth/reset-password',
+  'POST /auth/setup-admin',
+  'POST /auth/logout',
+  'GET /notifications/stream',
+  'GET /realtime/stream'
+]);
+
+const OPERATION_OVERRIDES = {
+  // Auth
+  'POST /auth/login': {
+    summary: 'Authenticate staff, HoD, faculty, or administrator',
+    requestBody: { $ref: '#/components/requestBodies/EmailLoginBody' },
+    responses: {
+      200: {
+        description: 'Authenticated with JWT access & refresh tokens',
+        content: { 'application/json': { schema: { $ref: '#/components/schemas/AuthResponse' } } }
+      },
+      401: { $ref: '#/components/responses/UnauthorizedError' }
+    }
+  },
+  'POST /auth/teacher-login': {
+    summary: 'Faculty / HoD / Admin portal login',
+    requestBody: { $ref: '#/components/requestBodies/EmailLoginBody' }
+  },
+  'POST /auth/parent-login': {
+    summary: 'Parent / Guardian portal login',
+    requestBody: { $ref: '#/components/requestBodies/EmailLoginBody' }
+  },
+  'POST /auth/student-login': {
+    summary: 'Student portal login using USN and password',
+    requestBody: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: {
+            type: 'object',
+            required: ['usn', 'password'],
+            properties: {
+              usn: { type: 'string', example: '1MS21CS001' },
+              password: { type: 'string', format: 'password', example: 'student123' }
+            }
+          }
+        }
+      }
+    }
+  },
+  'POST /auth/2fa/verify': {
+    summary: 'Verify TOTP or Email OTP two-factor challenge'
+  },
+  'POST /auth/2fa/setup': {
+    summary: 'Initialize two-factor authentication secret for current user'
+  },
+  'POST /auth/2fa/toggle': {
+    summary: 'Enable or disable two-factor authentication'
+  },
+  'POST /auth/refresh': {
+    summary: 'Rotate refresh token and issue a fresh JWT access token'
+  },
+  'POST /auth/forgot-password': {
+    summary: 'Initiate password reset OTP flow'
+  },
+  'POST /auth/reset-password': {
+    summary: 'Complete password reset using OTP token'
+  },
+  'POST /auth/setup-admin': {
+    summary: 'One-time bootstrap of initial administrator account'
+  },
+  'POST /auth/logout': {
+    summary: 'Revoke refresh token session and log out'
+  },
+  'GET /auth/me': {
+    summary: 'Get authenticated user profile'
+  },
+  'PUT /auth/change-password': {
+    summary: 'Change current account password'
+  },
+  'PUT /auth/profile': {
+    summary: 'Update current user profile details'
+  },
+  'GET /auth/sessions': {
+    summary: 'List active authenticated device sessions'
+  },
+  'DELETE /auth/sessions/{id}': {
+    summary: 'Revoke an active device session by ID'
+  },
+  'GET /auth/student-dashboard': {
+    summary: 'Get student personal attendance dashboard and eligibility advice'
+  },
+
+  // Attendance
+  'GET /attendance/check': {
+    summary: 'Check whether an attendance session already exists for subject/date'
+  },
+  'POST /attendance/sessions': {
+    summary: 'Create an attendance session with student status records',
+    requestBody: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: { $ref: '#/components/schemas/AttendanceSessionInput' }
+        }
+      }
+    }
+  },
+  'GET /attendance/sessions': {
+    summary: 'List attendance sessions with filters'
+  },
+  'GET /attendance/sessions/{id}': {
+    summary: 'Get attendance session details and student records by ID'
+  },
+  'PUT /attendance/sessions/{id}': {
+    summary: 'Update attendance records for an existing session'
+  },
+  'DELETE /attendance/sessions/{id}': {
+    summary: 'Delete an attendance session and its records'
+  },
+
+  // Attendance Modes
+  'POST /attendance-modes/qr/generate': {
+    summary: 'Generate dynamic time-limited QR token with GPS geofence'
+  },
+  'POST /attendance-modes/qr/scan': {
+    summary: 'Submit student QR scan with GPS coordinates for verification'
+  },
+  'POST /attendance-modes/rfid/tap': {
+    summary: 'Record NFC/RFID smart ID card tap attendance'
+  },
+  'POST /attendance-modes/biometric/consent': {
+    summary: 'Record or revoke explicit student biometric check-in consent'
+  },
+  'POST /attendance-modes/biometric/checkin': {
+    summary: 'Submit consent-gated biometric check-in for verification'
+  },
+  'GET /attendance-modes/biometric/queue': {
+    summary: 'List pending biometric check-ins awaiting faculty review'
+  },
+  'PUT /attendance-modes/biometric/{id}/verify': {
+    summary: 'Approve or reject a pending biometric check-in'
+  },
+  'POST /attendance-modes/offline-sync': {
+    summary: 'Sync offline queued attendance sessions with conflict detection'
+  },
+  'POST /attendance-modes/sessions/{id}/sign': {
+    summary: 'Digitally sign or HoD-countersign an attendance register (HMAC-SHA256)'
+  },
+  'POST /attendance-modes/corrections': {
+    summary: 'Request an attendance correction (student)'
+  },
+  'GET /attendance-modes/corrections': {
+    summary: 'List attendance correction requests'
+  },
+  'PUT /attendance-modes/corrections/{id}/review': {
+    summary: 'Approve or reject an attendance correction request'
+  },
+
+  // Leaves
+  'POST /leaves': {
+    summary: 'Apply for student leave with optional supporting attachment',
+    requestBody: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: { $ref: '#/components/schemas/LeaveRequestInput' }
+        }
+      }
+    }
+  },
+  'GET /leaves/my': {
+    summary: 'List authenticated student leave requests and leave balances'
+  },
+  'GET /leaves': {
+    summary: 'List leave requests for faculty/HoD/admin review'
+  },
+  'PUT /leaves/{id}/review': {
+    summary: 'Approve, escalate to HoD, or reject a leave request'
+  },
+  'GET /leaves/{id}/attachment': {
+    summary: 'Download supporting medical/academic leave attachment'
+  },
+
+  // Insights
+  'GET /insights/ai-predictions': {
+    summary: 'Compute AI attendance trajectory and defaulter risk predictions'
+  },
+  'GET /insights/anomalies': {
+    summary: 'Detect weekday absence spikes and attendance anomalies'
+  },
+  'GET /insights/engagement-risk': {
+    summary: 'Evaluate student engagement risk scores'
+  },
+  'POST /insights/counselling': {
+    summary: 'Record faculty counselling note and follow-up commitment'
+  },
+  'GET /insights/counselling/{studentId}': {
+    summary: 'Get counselling history for a specific student'
+  },
+  'GET /insights/comparative': {
+    summary: 'Comparative institutional analytics across departments/semesters/sections'
+  },
+  'GET /insights/hod-portal': {
+    summary: 'Department-scoped HoD portal KPIs, unsigned registers, and escalations'
+  },
+  'GET /insights/institutional': {
+    summary: 'High-level institutional attendance insights'
+  },
+
+  // Governance
+  'GET /governance/campuses': {
+    summary: 'List configured institutional campuses'
+  },
+  'POST /governance/campuses': {
+    summary: 'Create a new campus (Admin only)'
+  },
+  'GET /governance/eligibility-rules': {
+    summary: 'List attendance eligibility and condonation rules'
+  },
+  'POST /governance/eligibility-rules': {
+    summary: 'Create or configure an eligibility rule (Admin only)'
+  },
+  'DELETE /governance/eligibility-rules/{id}': {
+    summary: 'Delete an eligibility rule (Admin only)'
+  },
+  'GET /governance/roles': {
+    summary: 'Inspect RBAC role and permission matrix (Admin only)'
+  },
+  'PUT /governance/roles': {
+    summary: 'Update RBAC role permissions (Admin only)'
+  },
+  'POST /governance/bulk-operations': {
+    summary: 'Execute bulk semester promotions, section transfers, or reassignments'
+  },
+  'GET /governance/archives': {
+    summary: 'List archived academic year snapshots'
+  },
+  'POST /governance/archives': {
+    summary: 'Create an academic archive snapshot (Admin only)'
+  },
+  'GET /governance/transcript/{studentId}': {
+    summary: 'Generate consolidated student attendance transcript'
+  },
+  'GET /governance/report-templates': {
+    summary: 'List saved custom report templates'
+  },
+  'POST /governance/report-templates': {
+    summary: 'Save a custom report template'
+  },
+  'DELETE /governance/report-templates/{id}': {
+    summary: 'Delete a saved custom report template'
+  },
+  'GET /governance/backups': {
+    summary: 'List encrypted AES-256-GCM database backups (Admin only)'
+  },
+  'POST /governance/backups': {
+    summary: 'Create an encrypted AES-256-GCM database backup (Admin only)'
+  },
+  'POST /governance/backups/{id}/restore': {
+    summary: 'Verify and restore an encrypted backup snapshot (Admin only)'
+  },
+  'GET /governance/digests': {
+    summary: 'Generate daily/weekly automated attendance digests'
+  },
+
+  // System
+  'GET /system/info': {
+    summary: 'Admin-only system version, uptime, memory, and database diagnostics',
+    responses: {
+      200: {
+        description: 'System runtime and database diagnostics',
+        content: {
+          'application/json': { schema: { $ref: '#/components/schemas/SystemInfoResponse' } }
+        }
+      },
+      401: { $ref: '#/components/responses/UnauthorizedError' },
+      403: { $ref: '#/components/responses/ForbiddenError' }
+    }
+  }
+};
+
+const toOpenApiPath = (expressPath) => expressPath.replace(/:([A-Za-z0-9_]+)/g, '{$1}');
+
+const extractPathParams = (openApiPath) => {
+  const matches = openApiPath.match(/\{([^}]+)\}/g) || [];
+  return matches.map((m) => {
+    const name = m.slice(1, -1);
+    return {
+      name,
+      in: 'path',
+      required: true,
+      schema: { type: 'string' },
+      description: `Resource identifier (${name})`
+    };
+  });
+};
+
+const humanizeOperationSummary = (method, fullPath, tag) => `${method} ${fullPath} (${tag})`;
+
+const discoverMountedPaths = () => {
+  const paths = {
+    '/health': {
+      get: {
+        tags: ['System'],
+        summary: 'API health check (backwards-compatible online status)',
+        security: [],
+        responses: {
+          200: {
+            description: 'Service online status',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ApiHealthResponse' }
+              }
+            }
+          }
+        }
+      }
+    }
+  };
+
+  for (const mount of ROUTE_MOUNTS) {
+    if (mount.prefix === '/realtime') continue; // alias of /notifications
+    const stack = (mount.router && mount.router.stack) || [];
+
+    for (const layer of stack) {
+      if (!layer.route || !layer.route.path) continue;
+      const routePath = layer.route.path === '/' ? '' : layer.route.path;
+      const fullPath = toOpenApiPath(`${mount.prefix}${routePath}`);
+      const methods = Object.keys(layer.route.methods || {}).filter(
+        (m) => layer.route.methods[m] && m !== '_all'
+      );
+
+      if (!paths[fullPath]) {
+        paths[fullPath] = {};
+      }
+
+      for (const method of methods) {
+        const upper = method.toUpperCase();
+        const key = `${upper} ${fullPath}`;
+        const override = OPERATION_OVERRIDES[key] || {};
+        const params = extractPathParams(fullPath);
+        const isPublic = PUBLIC_AUTH_PATHS.has(key);
+
+        paths[fullPath][method] = {
+          tags: [mount.tag],
+          summary: override.summary || humanizeOperationSummary(upper, fullPath, mount.tag),
+          ...(params.length > 0 ? { parameters: params } : {}),
+          ...(isPublic ? { security: [] } : { security: [{ bearerAuth: [] }] }),
+          ...(override.requestBody ? { requestBody: override.requestBody } : {}),
+          responses: override.responses || {
+            200: {
+              description: 'Successful operation',
+              headers: {
+                'X-Request-Id': {
+                  description: 'Correlation request ID echoed from request or generated by server',
+                  schema: { type: 'string' }
+                }
+              }
+            },
+            400: { $ref: '#/components/responses/BadRequestError' },
+            ...(isPublic ? {} : { 401: { $ref: '#/components/responses/UnauthorizedError' } }),
+            ...(isPublic ? {} : { 403: { $ref: '#/components/responses/ForbiddenError' } })
+          }
+        };
+      }
+    }
+  }
+
+  return paths;
+};
+
+const buildOpenApiSpec = () => ({
+  openapi: '3.0.3',
+  info: {
+    title: 'Smart Academic Attendance & Student Monitoring Ecosystem API',
+    version: pkg.version,
+    description:
+      'REST API for Smart Academic Attendance & Student Monitoring Ecosystem. Canonical versioned base path is `/api/v1`; legacy `/api` remains supported as a deprecated alias with `Deprecation` and `Sunset` response headers. Operational probes are served at root `/healthz` (liveness) and `/readyz` (readiness).',
+    license: {
+      name: 'MIT'
+    }
+  },
+  servers: [
+    { url: '/api/v1', description: 'API v1 (canonical)' },
+    { url: '/api', description: 'Legacy API alias (deprecated)' }
+  ],
+  tags: [
+    { name: 'System', description: 'Health, readiness, and system runtime diagnostics' },
+    { name: 'Auth', description: 'JWT authentication, 2FA, refresh token rotation, and sessions' },
+    { name: 'Attendance', description: 'Attendance sessions and register management' },
+    {
+      name: 'Attendance Modes',
+      description: 'QR+GPS, RFID, biometric, offline sync, signing, and corrections'
+    },
+    {
+      name: 'Leaves',
+      description: 'Student leave applications, attachments, and multi-level escalation'
+    },
+    {
+      name: 'Insights',
+      description: 'AI predictions, anomalies, counselling, comparative analytics, and HoD portal'
+    },
+    {
+      name: 'Governance',
+      description: 'Multi-campus, eligibility rules, RBAC roles, archives, transcripts, and backups'
+    },
+    { name: 'Students', description: 'Student directory and bulk CSV import' },
+    { name: 'Teachers', description: 'Faculty directory management' },
+    { name: 'Subjects', description: 'Course and student roster management' },
+    {
+      name: 'Timetable',
+      description: 'Weekly schedules, calendar events, and proxy substitutions'
+    },
+    { name: 'Analytics', description: 'Dashboard metrics and low-attendance alerts' },
+    { name: 'Reports', description: 'Summary reports and formula-safe CSV exports' },
+    { name: 'Parent', description: 'Parent / Guardian ward portal' },
+    {
+      name: 'Notifications',
+      description: 'SSE live stream tickets, announcements, and in-app alerts'
+    },
+    { name: 'Audit', description: 'Immutable institutional audit log stream' }
+  ],
+  components: {
+    securitySchemes: {
+      bearerAuth: {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+        description: 'Bearer JWT access token obtained from `/auth/login` or `/auth/student-login`.'
+      }
+    },
+    requestBodies: {
+      EmailLoginBody: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              required: ['email', 'password'],
+              properties: {
+                email: { type: 'string', format: 'email', example: 'admin@college.edu' },
+                password: { type: 'string', format: 'password', example: 'admin123' }
+              }
+            }
+          }
+        }
+      }
+    },
+    schemas: {
+      ErrorResponse: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: false },
+          code: { type: 'string', example: 'VALIDATION_ERROR' },
+          i18nKey: { type: 'string', example: 'errors.validation.failed' },
+          message: { type: 'string', example: 'Request validation failed.' },
+          requestId: {
+            type: 'string',
+            nullable: true,
+            example: 'req-123e4567-e89b-12d3-a456-426614174000'
+          }
+        }
+      },
+      ApiHealthResponse: {
+        type: 'object',
+        properties: {
+          status: { type: 'string', example: 'online' },
+          appName: { type: 'string', example: 'Smart Attendance Monitoring and Analytics System' },
+          version: { type: 'string', example: '3.0.0' },
+          timestamp: { type: 'string', format: 'date-time' }
+        }
+      },
+      SystemInfoResponse: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: {
+            type: 'object',
+            properties: {
+              service: { type: 'string', example: 'smart-attendance-system' },
+              version: { type: 'string', example: '3.0.0' },
+              apiVersion: { type: 'string', example: 'v1' },
+              nodeVersion: { type: 'string', example: 'v22.0.0' },
+              environment: { type: 'string', example: 'production' },
+              uptimeSeconds: { type: 'number', example: 120.45 },
+              startedAt: { type: 'string', format: 'date-time' },
+              database: {
+                type: 'object',
+                properties: {
+                  status: { type: 'string', example: 'up' },
+                  state: { type: 'string', example: 'connected' },
+                  readyState: { type: 'integer', example: 1 },
+                  latencyMs: { type: 'number', nullable: true, example: 2 }
+                }
+              },
+              requestId: { type: 'string', nullable: true }
+            }
+          }
+        }
+      },
+      AuthResponse: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          token: { type: 'string' },
+          refreshToken: { type: 'string' },
+          user: {
+            type: 'object',
+            properties: {
+              id: { type: 'string' },
+              name: { type: 'string' },
+              email: { type: 'string' },
+              role: {
+                type: 'string',
+                enum: ['admin', 'hod', 'coordinator', 'teacher', 'staff', 'student', 'parent']
+              }
+            }
+          }
+        }
+      },
+      AttendanceSessionInput: {
+        type: 'object',
+        required: ['subjectId', 'date', 'records'],
+        properties: {
+          subjectId: { type: 'string' },
+          date: { type: 'string', example: '2026-12-22' },
+          remarks: { type: 'string' },
+          records: {
+            type: 'array',
+            items: {
+              type: 'object',
+              required: ['studentId', 'status'],
+              properties: {
+                studentId: { type: 'string' },
+                status: { type: 'string', enum: ['Present', 'Absent', 'Leave'] }
+              }
+            }
+          }
+        }
+      },
+      LeaveRequestInput: {
+        type: 'object',
+        required: ['startDate', 'endDate', 'leaveType', 'reason'],
+        properties: {
+          startDate: { type: 'string', example: '2026-12-23' },
+          endDate: { type: 'string', example: '2026-12-24' },
+          leaveType: { type: 'string', enum: ['Medical', 'Academic', 'Duty', 'Personal'] },
+          reason: { type: 'string' }
+        }
+      }
+    },
+    responses: {
+      BadRequestError: {
+        description: 'Invalid request payload or parameters',
+        content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } }
+      },
+      UnauthorizedError: {
+        description: 'Missing or invalid Bearer JWT token',
+        content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } }
+      },
+      ForbiddenError: {
+        description: 'Insufficient RBAC permissions',
+        content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } }
+      }
+    }
+  },
+  paths: discoverMountedPaths()
+});
+
+module.exports = {
+  buildOpenApiSpec
+};

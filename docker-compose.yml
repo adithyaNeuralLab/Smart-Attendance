@@ -11,6 +11,19 @@ services:
       retries: 5
       start_period: 10s
 
+  redis:
+    image: redis:7-alpine
+    profiles: ["redis"]
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   app:
     build:
       context: .
@@ -27,6 +40,10 @@ services:
       PORT: 5050
       LOG_LEVEL: ${LOG_LEVEL:-info}
       MONGODB_URI: mongodb://mongo:27017/smart_attendance
+      REDIS_URL: ${REDIS_URL:-}
+      JOB_QUEUE_DRIVER: ${JOB_QUEUE_DRIVER:-auto}
+      ENABLE_CRON_SCHEDULER: ${ENABLE_CRON_SCHEDULER:-true}
+      CACHE_ENABLED: ${CACHE_ENABLED:-true}
       JWT_SECRET: ${JWT_SECRET:-replace_with_a_64_char_random_secret_before_production_use}
       JWT_EXPIRE: ${JWT_EXPIRE:-7d}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5050,http://127.0.0.1:5050}
@@ -45,5 +62,6 @@ services:
 
 volumes:
   mongo_data:
+  redis_data:
   app_uploads:
   app_backups:

@@ -84,6 +84,7 @@ module.exports = [
         confirmDialog: 'readonly',
         initNav: 'readonly',
         requireAuth: 'readonly',
+        populateUserProfile: 'readonly',
         logoutUser: 'readonly',
         initTheme: 'readonly',
         toggleTheme: 'readonly',

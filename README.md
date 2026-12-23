@@ -57,7 +57,15 @@ flowchart LR
 - **Structured JSON Logging (`pino` + `pino-http`)**: Every HTTP request carries an `X-Request-Id` correlation header (propagated in responses and error payloads), authenticated `userId` and `userRole`, and `latencyMs`. Passwords, JWTs, refresh tokens, OTP/TOTP secrets, `Authorization` headers, cookies, and sensitive query parameters are automatically redacted (`[REDACTED]`).
 - **Operational Health & Diagnostics Probes**: `GET /healthz` (liveness), `GET /readyz` (MongoDB live ping + disk free-space readiness check), and admin-only `GET /api/v1/system/info` (version, uptime, memory, DB status).
 - **Centralized Error Codes (`AppError`)**: Standardized machine-readable `code`, HTTP `status`, `i18nKey`, and `requestId` across API error responses.
-- **Containerization & CI Pipeline**: Multi-stage non-root `Dockerfile`, `docker-compose.yml` (`app` + `mongo:7` + persistent volumes + healthchecks), `.dockerignore`, ESLint + Prettier configs, and GitHub Actions CI (`.github/workflows/ci.yml`).
+- **Containerization & CI Pipeline**: Multi-stage non-root `Dockerfile`, `docker-compose.yml` (`app` + `mongo:7` + optional `redis` profile + persistent volumes + healthchecks), `.dockerignore`, ESLint + Prettier configs, and GitHub Actions CI (`.github/workflows/ci.yml`).
+
+### 8. Async Background Jobs, Cron Scheduler, Caching & Idempotency (`jobs.html`)
+- **Dual-Driver Job Queue (`server/services/jobQueue.js`)**: Runs on **BullMQ + Redis** when `REDIS_URL` is configured and reachable, with automatic zero-config fallback to an **in-process exponential-backoff queue** (same resilience pattern as the embedded MongoDB fallback).
+- **Offloaded Heavy & Periodic Work (`server/services/jobProcessors.js`)**: Notification dispatch (`notification.dispatch`), daily/weekly digests (`digest.generate`), formula-safe async CSV exports (`report.export`), AES-256-GCM backups with retention cleanup (`backup.create`), and AI risk recalculation (`ai.risk.recalculate`).
+- **Admin-Configurable Cron Scheduler (`server/services/cronScheduler.js`, `node-cron`)**: Ships with 4 persisted, live-editable schedules — nightly AI risk recomputation (`0 2 * * *`), 7:00 AM daily parent absence digest (`0 7 * * *`), Friday weekly HoD summary digest (`0 16 * * 5`), and nightly encrypted backup + retention cleanup (`30 2 * * *`).
+- **Admin Job Monitoring Console (`jobs.html`, `/api/v1/jobs`)**: Track `JobRun` status, attempt counts, duration, and failure reasons; trigger on-demand jobs or manually re-run failed runs; edit and trigger cron schedules; inspect or flush analytics cache.
+- **Analytics Response Caching (`server/services/cacheService.js`)**: Redis + in-memory TTL LRU fallback for heavy analytics/insights endpoints (`X-Cache: HIT|MISS`) with automatic invalidation whenever attendance or leave records change.
+- **Idempotency Keys (`server/middleware/idempotency.js`)**: `Idempotency-Key` protection on `POST /api/v1/attendance/mark`, `POST /api/v1/attendance/sessions`, `POST /api/v1/attendance-modes/offline-sync`, and `POST /api/v1/leaves` replays exact responses (`X-Idempotent-Replay: true`) on retries and rejects payload mismatch with `409 Conflict`.
 
 ---
 
@@ -85,13 +93,13 @@ smart-attendance-system/
 │   └── *.html                     # Portals for Admin, HoD, Faculty, Student, and Parent
 ├── server/
 │   ├── config/                    # env.js, db.js, openapi.js (OpenAPI 3.0.3 spec)
-│   ├── middleware/                # security.js, validate.js, authMiddleware.js, requestLogger.js, errorHandler.js
-│   ├── services/                  # eligibilityService.js, notificationService.js
+│   ├── middleware/                # security.js, validate.js, authMiddleware.js, idempotency.js, requestLogger.js, errorHandler.js
+│   ├── services/                  # jobQueue.js (BullMQ/in-process), jobProcessors.js, cronScheduler.js, cacheService.js, eligibilityService.js, notificationService.js
 │   ├── utils/                     # AppError, logger (pino), attendanceMath, predictionEngine, cryptoSecurity, geoUtils, eventBus, csvExporter, auditLogger
-│   ├── models/                    # 22 Mongoose models (User, Student, Campus, TimetableSlot, EligibilityRule, QrAttendanceToken, BackupRecord, etc.)
-│   ├── controllers/               # auth, attendance, attendanceMode, timetable, insights, governance, leave, parent, notification, system, student, teacher, subject, analytics, report, audit
+│   ├── models/                    # 25 Mongoose models (User, Student, Campus, JobRun, CronSchedule, IdempotencyRecord, TimetableSlot, EligibilityRule, BackupRecord, etc.)
+│   ├── controllers/               # auth, attendance, attendanceMode, timetable, insights, governance, leave, parent, notification, system, job, student, teacher, subject, analytics, report, audit
 │   ├── routes/                    # apiV1Router.js + modular Express routers mounted under /api/v1 and /api
-│   ├── scripts/seed.js            # Repeatable v3.0.0 demo dataset seeder
+│   ├── scripts/seed.js            # Repeatable demo dataset + default cron schedules seeder
 │   ├── app.js
 │   └── server.js
 ├── tests/
@@ -99,7 +107,8 @@ smart-attendance-system/
 │   ├── api.test.js                # Core v2 API & RBAC integration tests
 │   ├── security.test.js           # CSP, CORS, NoSQLi, ReDoS, IDOR & CSV injection tests
 │   ├── v3_features.test.js        # QR+GPS, RFID, Biometric, Offline Sync, Signing, Multi-level Leave, AI, Governance, 2FA & SSE tests
-│   └── foundation.test.js         # API v1 versioning, OpenAPI CSP compliance, health/readiness probes, X-Request-Id, Pino redaction & AppError tests
+│   ├── foundation.test.js         # API v1 versioning, OpenAPI CSP compliance, health/readiness probes, X-Request-Id, Pino redaction & AppError tests
+│   └── async_jobs_cache.test.js   # Job queue retries/re-run, cron schedules, cache p95 & auto-invalidation, and Idempotency-Key replay tests
 ├── .github/workflows/ci.yml       # GitHub Actions CI (install, lint, test, npm audit --audit-level=high)
 ├── Dockerfile                     # Multi-stage non-root production container
 ├── docker-compose.yml             # App + MongoDB 7 + persistent volumes + healthchecks
@@ -165,8 +174,11 @@ npm run build:installer
 Run the full stack (Node.js 20 Alpine non-root container + MongoDB 7 with persistent volumes and container healthchecks):
 
 ```bash
-# Build and start app + MongoDB in detached mode
+# Build and start app + MongoDB (in-process queue & memory cache fallback — no Redis required)
 JWT_SECRET="$(openssl rand -hex 32)" docker compose up -d --build
+
+# Or start with Redis enabled for BullMQ + Redis caching
+REDIS_URL="redis://redis:6379" JWT_SECRET="$(openssl rand -hex 32)" docker compose --profile redis up -d --build
 
 # Inspect container status and structured JSON logs
 docker compose ps
@@ -175,6 +187,11 @@ docker compose logs -f app
 # Stop stack (keep database & upload volumes)
 docker compose down
 ```
+
+### Background Jobs, Cron Scheduler, Caching & Idempotency
+- **Admin Job Console**: Open `http://localhost:5050/jobs.html` (or call `/api/v1/jobs` with Admin JWT) to monitor `JobRun` status, retries, errors, manual re-runs, and live cron schedules.
+- **Zero-Config Development vs Production Redis**: Leave `REDIS_URL` unset in development to use the built-in in-process exponential-backoff queue and TTL LRU memory cache; set `REDIS_URL=redis://...` in production to automatically switch to **BullMQ + Redis** and Redis response caching.
+- **Idempotency Protection**: Pass `Idempotency-Key: <unique-key>` on `POST /api/v1/attendance/mark`, `POST /api/v1/attendance/sessions`, `POST /api/v1/attendance-modes/offline-sync`, and `POST /api/v1/leaves` so network/offline retries return the original response (`X-Idempotent-Replay: true`) without duplicate writes.
 
 ### API Versioning & Interactive OpenAPI 3 Docs
 - **Canonical API Base**: `/api/v1/*` (e.g., `POST /api/v1/auth/login`, `GET /api/v1/attendance/sessions`)
@@ -207,7 +224,7 @@ npm audit --audit-level=high
 
 ## Automated Testing & Security Verification
 
-Run all 38 automated unit, API, security, v3.0.0 ecosystem, and engineering foundation tests:
+Run all 43 automated unit, API, security, v3.0.0 ecosystem, engineering foundation, and async jobs/cache/idempotency tests:
 ```powershell
 npm test
 ```

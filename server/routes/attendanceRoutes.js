@@ -10,14 +10,16 @@ const {
 } = require('../controllers/attendanceController');
 const { protect, requireTeacherOrAdmin } = require('../middleware/authMiddleware');
 const { validateObjectIdParam } = require('../middleware/validate');
+const { idempotencyMiddleware } = require('../middleware/idempotency');
 
 router.use(protect);
 router.use(requireTeacherOrAdmin);
 
 router.get('/check', checkExistingSession);
+router.post('/mark', idempotencyMiddleware('attendance:mark'), saveAttendanceSession);
 
 router.route('/sessions')
-  .post(saveAttendanceSession)
+  .post(idempotencyMiddleware('attendance:sessions'), saveAttendanceSession)
   .get(getAttendanceSessions);
 
 router.route('/sessions/:id')

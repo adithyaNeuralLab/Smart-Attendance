@@ -23,6 +23,10 @@ const BiometricCheckin = require('../models/BiometricCheckin');
 const AttendanceCorrection = require('../models/AttendanceCorrection');
 const FacultySubstitution = require('../models/FacultySubstitution');
 const NotificationLog = require('../models/NotificationLog');
+const JobRun = require('../models/JobRun');
+const CronSchedule = require('../models/CronSchedule');
+const IdempotencyRecord = require('../models/IdempotencyRecord');
+const { DEFAULT_SCHEDULES } = require('../services/cronScheduler');
 
 const seedData = async (shouldDisconnect = true) => {
   try {
@@ -51,7 +55,10 @@ const seedData = async (shouldDisconnect = true) => {
       BiometricCheckin.deleteMany({}),
       AttendanceCorrection.deleteMany({}),
       FacultySubstitution.deleteMany({}),
-      NotificationLog.deleteMany({})
+      NotificationLog.deleteMany({}),
+      JobRun.deleteMany({}),
+      CronSchedule.deleteMany({}),
+      IdempotencyRecord.deleteMany({})
     ]);
 
     // 0. Create Main Campus & Default Eligibility Rule
@@ -467,6 +474,31 @@ const seedData = async (shouldDisconnect = true) => {
       notes: 'Met with student regarding low attendance trajectory (<75%). Reviewed recovery plan.',
       commitment: 'Student committed to attending all morning lectures for the next 3 weeks.',
       followUpDate: nextWeekStr
+    });
+
+    await CronSchedule.insertMany(
+      DEFAULT_SCHEDULES.map((sched) => ({
+        ...sched,
+        campusId: mainCampus._id,
+        updatedBy: adminUser._id
+      }))
+    );
+
+    await JobRun.create({
+      jobId: 'seed-initial-risk-check',
+      name: 'ai.risk.recalculate',
+      driver: 'in-process',
+      status: 'completed',
+      attempts: 1,
+      maxAttempts: 3,
+      payload: { campusId: mainCampus._id },
+      result: { totalEvaluated: studentDocs.length, recalculatedAt: new Date().toISOString() },
+      startedAt: new Date(Date.now() - 1200),
+      completedAt: new Date(),
+      durationMs: 1200,
+      triggeredBy: adminUser._id,
+      triggeredByName: adminUser.name,
+      campusId: mainCampus._id
     });
 
     await AuditLog.create({

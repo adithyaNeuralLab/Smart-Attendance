@@ -40,8 +40,10 @@
 
     try {
       const payload = queue.map((q) => ({ ...q, overwriteOnConflict }));
+      const batchKey = `sync-${queue.map((q) => q.clientSyncId).join('-').slice(0, 110)}`;
       const res = await apiFetch('/attendance-modes/offline-sync', {
         method: 'POST',
+        headers: { 'Idempotency-Key': batchKey },
         body: { sessions: payload }
       });
 

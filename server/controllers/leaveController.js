@@ -9,6 +9,7 @@ const AttendanceSession = require('../models/AttendanceSession');
 const { isValidObjectId, isValidDateString, asCleanString } = require('../middleware/validate');
 const { recordAudit } = require('../utils/auditLogger');
 const { sendNotification } = require('../services/notificationService');
+const { invalidateAttendanceCaches } = require('../services/cacheService');
 const eventBus = require('../utils/eventBus');
 
 const UPLOAD_DIR = path.resolve(__dirname, '../../uploads/leaves');
@@ -156,6 +157,7 @@ exports.applyLeave = async (req, res, next) => {
       details: `${req.user.usn} applied for ${leaveType} (${startDate} to ${endDate})`
     });
 
+    await invalidateAttendanceCaches();
     eventBus.broadcast('leave_updated', { leaveId: leave._id, status: 'Pending', usn: req.user.usn });
 
     const populated = await LeaveRequest.findById(leave._id).populate('subjectId', 'subjectName subjectCode');
@@ -302,6 +304,7 @@ exports.reviewLeave = async (req, res, next) => {
       details: `${leave.status} leave (${leave.approvalStage}) for ${leave.studentId ? leave.studentId.usn : leave.studentId}`
     });
 
+    await invalidateAttendanceCaches();
     eventBus.broadcast('leave_updated', { leaveId: leave._id, status: leave.status });
 
     const populated = await LeaveRequest.findById(leave._id)

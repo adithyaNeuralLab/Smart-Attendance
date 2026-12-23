@@ -47,6 +47,7 @@
         label: 'Governance & System',
         items: [
           { href: 'governance.html', icon: 'fa-sliders', label: 'Rules, Campus & Backups', adminOnly: true },
+          { href: 'jobs.html', icon: 'fa-gears', label: 'Jobs & Schedules', adminOnly: true },
           { href: 'audit-logs.html', icon: 'fa-shield-halved', label: 'Audit Logs', adminOnly: true },
           { href: 'settings.html', icon: 'fa-cog', label: 'Settings & 2FA' }
         ]

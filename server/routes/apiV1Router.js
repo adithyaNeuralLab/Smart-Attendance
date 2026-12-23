@@ -18,6 +18,10 @@ const governanceRoutes = require('./governanceRoutes');
 const parentRoutes = require('./parentRoutes');
 const notificationRoutes = require('./notificationRoutes');
 const systemRoutes = require('./systemRoutes');
+const jobRoutes = require('./jobRoutes');
+const { registerAllJobProcessors } = require('../services/jobProcessors');
+
+registerAllJobProcessors();
 
 const ROUTE_MOUNTS = [
   { prefix: '/auth', router: authRoutes, tag: 'Auth' },
@@ -36,7 +40,8 @@ const ROUTE_MOUNTS = [
   { prefix: '/parent', router: parentRoutes, tag: 'Parent' },
   { prefix: '/notifications', router: notificationRoutes, tag: 'Notifications' },
   { prefix: '/realtime', router: notificationRoutes, tag: 'Notifications' },
-  { prefix: '/system', router: systemRoutes, tag: 'System' }
+  { prefix: '/system', router: systemRoutes, tag: 'System' },
+  { prefix: '/jobs', router: jobRoutes, tag: 'Jobs' }
 ];
 
 const createApiRouter = () => {

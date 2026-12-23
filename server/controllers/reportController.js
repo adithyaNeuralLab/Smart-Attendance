@@ -1,11 +1,16 @@
+const fs = require('fs');
+const path = require('path');
 const mongoose = require('mongoose');
 const Student = require('../models/Student');
 const Subject = require('../models/Subject');
 const AttendanceSession = require('../models/AttendanceSession');
 const AttendanceRecord = require('../models/AttendanceRecord');
+const JobRun = require('../models/JobRun');
 const { isValidObjectId, isValidDateString } = require('../middleware/validate');
 const { calculatePercentage, getAttendanceStatus } = require('../utils/attendanceMath');
 const { toCsv } = require('../utils/csvExporter');
+const jobQueue = require('../services/jobQueue');
+const { JOB_NAMES, REPORT_EXPORT_DIR } = require('../services/jobProcessors');
 
 async function computeReportDataset({ department, semester, section, subjectId, startDate, endDate }) {
   const studentFilter = {};
@@ -229,6 +234,76 @@ exports.exportCsvReport = async (req, res, next) => {
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${filePrefix}-${dateStamp}.csv"`);
     res.status(200).send(csvString);
+  } catch (err) {
+    next(err);
+  }
+};
+
+// @desc    Enqueue an asynchronous report CSV export job (off the request path)
+// @route   POST /api/v1/reports/export/async
+// @access  Private (Teacher or Admin)
+exports.enqueueAsyncReportExport = async (req, res, next) => {
+  try {
+    const { department, semester, section, subjectId, startDate, endDate, onlyLow = false } = req.body || {};
+
+    if (subjectId && !isValidObjectId(String(subjectId))) {
+      return res.status(400).json({ success: false, message: 'Invalid subjectId parameter.' });
+    }
+
+    const { jobRun } = await jobQueue.enqueue(
+      JOB_NAMES.REPORT_EXPORT,
+      {
+        department,
+        semester,
+        section,
+        subjectId,
+        startDate,
+        endDate,
+        onlyLow,
+        campusId: req.user.campusId || null
+      },
+      {
+        triggeredBy: req.user._id,
+        triggeredByName: req.user.name,
+        campusId: req.user.campusId || null
+      }
+    );
+
+    res.status(202).json({
+      success: true,
+      message: 'Report export queued for background generation.',
+      data: jobRun
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// @desc    Download a completed background CSV report export
+// @route   GET /api/v1/reports/export/jobs/:jobRunId/download
+// @access  Private (Teacher or Admin)
+exports.downloadAsyncReportExport = async (req, res, next) => {
+  try {
+    const run = await JobRun.findById(req.params.jobRunId).lean();
+    if (!run || run.name !== JOB_NAMES.REPORT_EXPORT) {
+      return res.status(404).json({ success: false, message: 'Report export job not found.' });
+    }
+    if (run.status !== 'completed' || !run.result?.filename) {
+      return res.status(409).json({
+        success: false,
+        message: `Report export is currently '${run.status}' and not ready for download.`
+      });
+    }
+
+    const safeFile = path.basename(run.result.filename);
+    const fullPath = path.join(REPORT_EXPORT_DIR, safeFile);
+    if (!fs.existsSync(fullPath)) {
+      return res.status(404).json({ success: false, message: 'Generated CSV file is no longer available on disk.' });
+    }
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${safeFile}"`);
+    res.sendFile(fullPath);
   } catch (err) {
     next(err);
   }

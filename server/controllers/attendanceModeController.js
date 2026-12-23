@@ -13,6 +13,7 @@ const { generateRandomToken, sha256Hex, buildRegisterSignature } = require('../u
 const { ensureSubjectAccess, toDateString } = require('./attendanceController');
 const { recordAudit } = require('../utils/auditLogger');
 const { sendNotification } = require('../services/notificationService');
+const { invalidateAttendanceCaches } = require('../services/cacheService');
 const eventBus = require('../utils/eventBus');
 
 async function recalculateSessionCounts(sessionId) {
@@ -36,6 +37,7 @@ async function recalculateSessionCounts(sessionId) {
     absentCount: absent,
     leaveCount: leave
   });
+  await invalidateAttendanceCaches();
   return { total, present, absent, leave };
 }
 

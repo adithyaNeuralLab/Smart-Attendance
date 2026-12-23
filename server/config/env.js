@@ -53,5 +53,17 @@ module.exports = {
   HEALTH_MIN_FREE_DISK_MB: Number(process.env.HEALTH_MIN_FREE_DISK_MB) || 50,
   ENABLE_LEGACY_API_ALIAS: parseBoolean(process.env.ENABLE_LEGACY_API_ALIAS, true),
   ENABLE_API_DOCS: parseBoolean(process.env.ENABLE_API_DOCS, true),
-  API_DEPRECATION_SUNSET: process.env.API_DEPRECATION_SUNSET || 'Wed, 31 Dec 2027 23:59:59 GMT'
+  API_DEPRECATION_SUNSET: process.env.API_DEPRECATION_SUNSET || 'Wed, 31 Dec 2027 23:59:59 GMT',
+
+  // Background Jobs, Redis, Cron Scheduler, Caching & Idempotency
+  REDIS_URL: process.env.REDIS_URL || '',
+  JOB_QUEUE_DRIVER: process.env.JOB_QUEUE_DRIVER || 'auto',
+  JOB_DEFAULT_ATTEMPTS: Math.max(1, Number(process.env.JOB_DEFAULT_ATTEMPTS) || 3),
+  JOB_BACKOFF_MS: Math.max(10, Number(process.env.JOB_BACKOFF_MS) || 1000),
+  ENABLE_CRON_SCHEDULER: parseBoolean(process.env.ENABLE_CRON_SCHEDULER, NODE_ENV !== 'test'),
+  CRON_TIMEZONE: process.env.CRON_TIMEZONE || 'UTC',
+  CACHE_ENABLED: parseBoolean(process.env.CACHE_ENABLED, true),
+  CACHE_DEFAULT_TTL_SEC: Math.max(1, Number(process.env.CACHE_DEFAULT_TTL_SEC) || 60),
+  CACHE_MAX_ENTRIES: Math.max(50, Number(process.env.CACHE_MAX_ENTRIES) || 500),
+  IDEMPOTENCY_TTL_HOURS: Math.max(1, Number(process.env.IDEMPOTENCY_TTL_HOURS) || 24)
 };

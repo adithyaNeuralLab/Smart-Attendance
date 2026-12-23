@@ -6,7 +6,6 @@ const RolePermission = require('../models/RolePermission');
 const Student = require('../models/Student');
 const Teacher = require('../models/Teacher');
 const Subject = require('../models/Subject');
-const User = require('../models/User');
 const AttendanceSession = require('../models/AttendanceSession');
 const AttendanceRecord = require('../models/AttendanceRecord');
 const LeaveRequest = require('../models/LeaveRequest');
@@ -15,8 +14,10 @@ const ReportTemplate = require('../models/ReportTemplate');
 const BackupRecord = require('../models/BackupRecord');
 const { isValidObjectId, asCleanString } = require('../middleware/validate');
 const { calculatePercentage, getAttendanceStatus } = require('../utils/attendanceMath');
-const { encryptBackupJson, decryptBackupBuffer, sha256Hex } = require('../utils/cryptoSecurity');
+const { decryptBackupBuffer } = require('../utils/cryptoSecurity');
 const { recordAudit } = require('../utils/auditLogger');
+const jobQueue = require('../services/jobQueue');
+const { JOB_NAMES, createEncryptedBackupSnapshot } = require('../services/jobProcessors');
 
 const BACKUP_DIR = path.resolve(__dirname, '../../backups');
 
@@ -348,45 +349,36 @@ exports.getBackups = async (req, res, next) => {
 exports.createEncryptedBackup = async (req, res, next) => {
   try {
     const retentionDays = Math.min(365, Math.max(1, Number(req.body.retentionDays) || 30));
-    const [campuses, users, teachers, students, subjects, sessions, records, leaves, rules] = await Promise.all([
-      Campus.find().lean(),
-      User.find().lean(),
-      Teacher.find().lean(),
-      Student.find().lean(),
-      Subject.find().lean(),
-      AttendanceSession.find().lean(),
-      AttendanceRecord.find().lean(),
-      LeaveRequest.find().lean(),
-      EligibilityRule.find().lean()
-    ]);
+    const runAsync = req.query.async === 'true' || req.body.async === true;
 
-    const payload = {
-      version: '3.0.0',
-      exportedAt: new Date().toISOString(),
-      collections: { campuses, users, teachers, students, subjects, sessions, records, leaves, rules }
-    };
+    if (runAsync) {
+      const { jobRun } = await jobQueue.enqueue(
+        JOB_NAMES.BACKUP_CREATE,
+        {
+          retentionDays,
+          createdBy: req.user._id,
+          createdByName: req.user.name,
+          runRetentionCleanup: Boolean(req.body.runRetentionCleanup)
+        },
+        {
+          triggeredBy: req.user._id,
+          triggeredByName: req.user.name,
+          campusId: req.user.campusId || null
+        }
+      );
 
-    const encryptedBuf = encryptBackupJson(payload);
-    fs.mkdirSync(BACKUP_DIR, { recursive: true });
-    const filename = `backup-${new Date().toISOString().replace(/[:.]/g, '-')}.enc`;
-    fs.writeFileSync(path.join(BACKUP_DIR, filename), encryptedBuf);
+      return res.status(202).json({
+        success: true,
+        message: 'Encrypted AES-256-GCM backup queued for background execution.',
+        data: jobRun
+      });
+    }
 
-    const record = await BackupRecord.create({
-      filename,
-      encrypted: true,
-      sizeBytes: encryptedBuf.length,
-      checksumSha256: sha256Hex(encryptedBuf),
+    const { backupRecord: record } = await createEncryptedBackupSnapshot({
+      retentionDays,
       createdBy: req.user._id,
       createdByName: req.user.name,
-      retentionDays,
-      expiresAt: new Date(Date.now() + retentionDays * 86400000),
-      collectionsSummary: {
-        students: students.length,
-        teachers: teachers.length,
-        subjects: subjects.length,
-        sessions: sessions.length,
-        records: records.length
-      }
+      runRetentionCleanup: Boolean(req.body.runRetentionCleanup)
     });
 
     await recordAudit({
@@ -394,7 +386,7 @@ exports.createEncryptedBackup = async (req, res, next) => {
       action: 'ENCRYPTED_BACKUP_CREATED',
       targetType: 'BackupRecord',
       targetId: record._id,
-      details: `Created encrypted backup ${filename} (${encryptedBuf.length} bytes)`
+      details: `Created encrypted backup ${record.filename} (${record.sizeBytes} bytes)`
     });
 
     res.status(201).json({ success: true, message: 'Encrypted AES-256-GCM backup created.', data: record });

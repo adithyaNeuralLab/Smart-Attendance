@@ -3,6 +3,10 @@ const env = require('./config/env');
 const app = require('./app');
 const { connectDB, disconnectDB } = require('./config/db');
 const { logger } = require('./utils/logger');
+const { initCache, shutdownCache } = require('./services/cacheService');
+const { initJobQueue, shutdownJobQueue } = require('./services/jobQueue');
+const { registerAllJobProcessors } = require('./services/jobProcessors');
+const { startScheduler, stopScheduler } = require('./services/cronScheduler');
 const User = require('./models/User');
 const { seedData } = require('./scripts/seed');
 
@@ -21,6 +25,10 @@ const startServer = async (options = {}) => {
     logger.warn({ err: seedErr }, 'Auto-seed check completed with notice');
   }
 
+  registerAllJobProcessors();
+  const [cacheInfo, queueInfo] = await Promise.all([initCache(), initJobQueue()]);
+  const schedulerInfo = await startScheduler();
+
   const server = http.createServer(app);
 
   await new Promise((resolve) => {
@@ -31,7 +39,10 @@ const startServer = async (options = {}) => {
           port,
           url: `http://${host === '0.0.0.0' ? 'localhost' : host}:${port}`,
           docsUrl: `http://${host === '0.0.0.0' ? 'localhost' : host}:${port}/api/docs/`,
-          environment: env.NODE_ENV
+          environment: env.NODE_ENV,
+          jobQueueDriver: queueInfo.driver,
+          cacheDriver: cacheInfo.driver,
+          cronActiveCount: schedulerInfo.activeCount
         },
         'Smart Academic Attendance & Student Monitoring Ecosystem v3.0.0 started'
       );
@@ -39,18 +50,24 @@ const startServer = async (options = {}) => {
     });
   });
 
+  const gracefulCleanup = async () => {
+    stopScheduler();
+    await Promise.allSettled([shutdownJobQueue(), shutdownCache()]);
+    await disconnectDB();
+  };
+
   process.on('unhandledRejection', (err) => {
     logger.fatal({ err }, 'UNHANDLED REJECTION! Shutting down gracefully...');
     server.close(() => {
-      disconnectDB().finally(() => process.exit(1));
+      gracefulCleanup().finally(() => process.exit(1));
     });
   });
 
   const handleShutdown = async (signal) => {
     logger.info({ signal }, 'Gracefully stopping server...');
     server.close(async () => {
-      await disconnectDB();
-      logger.info('Database disconnected and server closed cleanly.');
+      await gracefulCleanup();
+      logger.info('Background workers, cache, database, and server closed cleanly.');
       process.exit(0);
     });
   };

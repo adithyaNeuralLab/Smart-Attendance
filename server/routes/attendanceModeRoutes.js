@@ -16,6 +16,7 @@ const {
 } = require('../controllers/attendanceModeController');
 const { protect, requireStudent, requireTeacherOrAdmin } = require('../middleware/authMiddleware');
 const { validateObjectIdParam } = require('../middleware/validate');
+const { idempotencyMiddleware } = require('../middleware/idempotency');
 
 router.use(protect);
 
@@ -33,7 +34,7 @@ router.get('/biometric/queue', requireTeacherOrAdmin, getBiometricQueue);
 router.put('/biometric/:id/verify', validateObjectIdParam('id'), requireTeacherOrAdmin, verifyBiometricCheckin);
 
 // Offline Sync & Digital Register Signing
-router.post('/offline-sync', requireTeacherOrAdmin, syncOfflineSessions);
+router.post('/offline-sync', requireTeacherOrAdmin, idempotencyMiddleware('attendance:offline-sync'), syncOfflineSessions);
 router.post('/sessions/:id/sign', validateObjectIdParam('id'), requireTeacherOrAdmin, signAttendanceRegister);
 
 // Attendance Corrections

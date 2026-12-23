@@ -102,6 +102,17 @@ const OPERATION_OVERRIDES = {
   'GET /attendance/check': {
     summary: 'Check whether an attendance session already exists for subject/date'
   },
+  'POST /attendance/mark': {
+    summary: 'Mark attendance session (supports Idempotency-Key for safe offline retries)',
+    requestBody: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: { $ref: '#/components/schemas/AttendanceSessionInput' }
+        }
+      }
+    }
+  },
   'POST /attendance/sessions': {
     summary: 'Create an attendance session with student status records',
     requestBody: {
@@ -284,6 +295,41 @@ const OPERATION_OVERRIDES = {
       401: { $ref: '#/components/responses/UnauthorizedError' },
       403: { $ref: '#/components/responses/ForbiddenError' }
     }
+  },
+
+  // Jobs, Cron Scheduler & Cache Monitoring
+  'GET /jobs': {
+    summary: 'List background job runs, queue driver status, and cache statistics (Admin only)'
+  },
+  'GET /jobs/{id}': {
+    summary: 'Inspect a single background JobRun record (Admin only)'
+  },
+  'POST /jobs/trigger': {
+    summary: 'Manually enqueue a background job (Admin only)'
+  },
+  'POST /jobs/{id}/rerun': {
+    summary: 'Re-run an existing or failed JobRun (Admin only)'
+  },
+  'GET /jobs/schedules': {
+    summary: 'List admin-configurable node-cron schedules (Admin only)'
+  },
+  'PUT /jobs/schedules/{key}': {
+    summary: 'Update cron expression, timezone, or enabled state for a schedule (Admin only)'
+  },
+  'POST /jobs/schedules/{key}/run': {
+    summary: 'Immediately trigger a configured cron schedule (Admin only)'
+  },
+  'GET /jobs/cache/stats': {
+    summary: 'Inspect analytics response cache hit/miss telemetry (Admin only)'
+  },
+  'POST /jobs/cache/flush': {
+    summary: 'Flush all cached analytics responses (Admin only)'
+  },
+  'POST /reports/export/async': {
+    summary: 'Enqueue background CSV report export job'
+  },
+  'GET /reports/export/jobs/{jobRunId}/download': {
+    summary: 'Download completed background CSV report export'
   }
 };
 
@@ -426,7 +472,11 @@ const buildOpenApiSpec = () => ({
       name: 'Notifications',
       description: 'SSE live stream tickets, announcements, and in-app alerts'
     },
-    { name: 'Audit', description: 'Immutable institutional audit log stream' }
+    { name: 'Audit', description: 'Immutable institutional audit log stream' },
+    {
+      name: 'Jobs',
+      description: 'Background job queue (BullMQ/in-process), cron schedules, and cache telemetry'
+    }
   ],
   components: {
     securitySchemes: {

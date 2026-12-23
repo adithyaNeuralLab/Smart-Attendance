@@ -14,6 +14,7 @@ const {
 const { recordAudit } = require('../utils/auditLogger');
 const eventBus = require('../utils/eventBus');
 const { sendNotification } = require('../services/notificationService');
+const { invalidateAttendanceCaches } = require('../services/cacheService');
 
 const toDateString = (dateInput) => {
   if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateInput.trim())) {
@@ -230,6 +231,8 @@ exports.saveAttendanceSession = async (req, res, next) => {
       targetId: session._id,
       details: `${subject.subjectCode} on ${dateString} (P:${presentCount}, A:${absentCount}, L:${leaveCount})`
     });
+
+    await invalidateAttendanceCaches();
 
     eventBus.broadcast('attendance_updated', {
       sessionId: session._id,
@@ -448,6 +451,7 @@ exports.updateSessionRecords = async (req, res, next) => {
     }
 
     await session.save();
+    await invalidateAttendanceCaches();
     eventBus.broadcast('attendance_updated', { sessionId: session._id, dateString: session.dateString });
 
     await recordAudit({
@@ -481,6 +485,7 @@ exports.deleteSession = async (req, res, next) => {
 
     await AttendanceRecord.deleteMany({ sessionId: session._id });
     await AttendanceSession.findByIdAndDelete(session._id);
+    await invalidateAttendanceCaches();
 
     await recordAudit({
       req,

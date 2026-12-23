@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <script src="js/core/theme-init.js"></script>
+  <title>Background Jobs &amp; Cron Schedules | Smart Attendance</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎓</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <div class="app-container">
+    <aside class="sidebar" aria-label="Main navigation">
+      <div class="sidebar-header"><div class="sidebar-logo-icon" aria-hidden="true"><i class="fas fa-graduation-cap"></i></div><div class="sidebar-brand"><h1>Smart Attendance</h1><span>Ecosystem v3.0</span></div></div>
+      <nav class="sidebar-nav"></nav>
+      <div class="sidebar-footer">
+        <div class="user-profile-badge">
+          <div class="user-profile-meta"><div class="user-avatar">AD</div><div class="user-info"><span class="user-name current-user-name">Admin</span><span class="user-role current-user-role">Administrator</span></div></div>
+          <button type="button" class="logout-btn" id="sidebarLogoutBtn" title="Sign out" style="padding:6px 10px; font-size:12px;"><i class="fas fa-sign-out-alt" aria-hidden="true"></i></button>
+        </div>
+      </div>
+    </aside>
+
+    <div class="main-wrapper">
+      <header class="top-header">
+        <div class="header-left">
+          <button type="button" class="mobile-toggle" aria-label="Toggle navigation"><i class="fas fa-bars" aria-hidden="true"></i></button>
+          <div class="header-title-block">
+            <h2>Background Jobs, Cron Scheduler &amp; Cache Monitor</h2>
+            <p>Inspect queued/failed jobs, trigger manual re-runs, configure cron schedules, and monitor analytics cache hits</p>
+          </div>
+        </div>
+        <div class="header-right" style="display:flex; gap:10px; align-items:center;">
+          <button type="button" id="refreshJobsBtn" class="btn btn-secondary btn-sm"><i class="fas fa-rotate" aria-hidden="true"></i> Refresh</button>
+          <button type="button" class="logout-btn" id="headerLogoutBtn"><i class="fas fa-sign-out-alt" aria-hidden="true"></i><span>Logout</span></button>
+        </div>
+      </header>
+
+      <main id="main-content" class="page-body">
+        <!-- Runtime KPI Strip -->
+        <section class="stats-grid" style="margin-bottom:24px;">
+          <div class="stat-card">
+            <div class="stat-label">Queue Driver</div>
+            <div class="stat-value" id="queueDriverVal">--</div>
+            <div class="stat-sub" id="queueSchedulerSub">Checking scheduler...</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Completed Jobs</div>
+            <div class="stat-value" id="completedCountVal">0</div>
+            <div class="stat-sub" id="totalJobsSub">0 total runs</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Failed / Retrying</div>
+            <div class="stat-value" id="failedCountVal">0</div>
+            <div class="stat-sub" id="retryingSub">0 retrying</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Analytics Cache</div>
+            <div class="stat-value" id="cacheHitRateVal">0%</div>
+            <div class="stat-sub" id="cacheDriverSub">Loading cache stats...</div>
+          </div>
+        </section>
+
+        <!-- Manual Trigger & Cache Controls -->
+        <section class="filter-card" style="margin-bottom:24px;">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
+            <div>
+              <h3 style="font-size:16px; font-weight:700; margin-bottom:4px;"><i class="fas fa-bolt" style="color:var(--primary-500);" aria-hidden="true"></i> On-Demand Background Operations</h3>
+              <p style="font-size:13px; color:var(--text-muted); margin:0;">Enqueue heavy jobs off the request path or flush the analytics response cache.</p>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+              <button type="button" class="btn btn-primary btn-sm trigger-job-btn" data-job="ai.risk.recalculate"><i class="fas fa-brain" aria-hidden="true"></i> Recalculate AI Risks</button>
+              <button type="button" class="btn btn-secondary btn-sm trigger-job-btn" data-job="digest.generate"><i class="fas fa-envelope" aria-hidden="true"></i> Run Daily Digest</button>
+              <button type="button" class="btn btn-secondary btn-sm trigger-job-btn" data-job="report.export"><i class="fas fa-file-csv" aria-hidden="true"></i> Async CSV Export</button>
+              <button type="button" class="btn btn-secondary btn-sm trigger-job-btn" data-job="backup.create"><i class="fas fa-database" aria-hidden="true"></i> Encrypted Backup</button>
+              <button type="button" id="flushCacheBtn" class="btn btn-warning btn-sm"><i class="fas fa-broom" aria-hidden="true"></i> Flush Cache</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Admin-Configurable Cron Schedules -->
+        <section class="table-card" style="margin-bottom:24px;">
+          <div class="table-card-header">
+            <div class="table-card-title"><i class="fas fa-clock" style="color:var(--primary-500);" aria-hidden="true"></i><span>Admin-Configurable Cron Schedules</span></div>
+          </div>
+          <div class="table-responsive" tabindex="0">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Schedule</th>
+                  <th>Job</th>
+                  <th>Cron Expression</th>
+                  <th>Enabled</th>
+                  <th>Last Run</th>
+                  <th style="text-align:right;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="schedulesBody">
+                <tr><td colspan="6" style="text-align:center; padding:18px;">Loading schedules...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Job Execution History & Manual Re-Run -->
+        <section class="table-card">
+          <div class="table-card-header" style="flex-wrap:wrap; gap:10px;">
+            <div class="table-card-title"><i class="fas fa-list-check" style="color:var(--success-color);" aria-hidden="true"></i><span>Background Job Runs</span></div>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <select id="jobStatusFilter" class="form-control" style="width:auto; padding:4px 10px;" aria-label="Filter by job status">
+                <option value="">All Statuses</option>
+                <option value="completed">Completed</option>
+                <option value="running">Running</option>
+                <option value="queued">Queued</option>
+                <option value="retrying">Retrying</option>
+                <option value="failed">Failed</option>
+              </select>
+              <select id="jobNameFilter" class="form-control" style="width:auto; padding:4px 10px;" aria-label="Filter by job name">
+                <option value="">All Job Types</option>
+                <option value="notification.dispatch">notification.dispatch</option>
+                <option value="digest.generate">digest.generate</option>
+                <option value="report.export">report.export</option>
+                <option value="backup.create">backup.create</option>
+                <option value="ai.risk.recalculate">ai.risk.recalculate</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-responsive" tabindex="0">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Job Name</th>
+                  <th>Status</th>
+                  <th>Attempts</th>
+                  <th>Started At</th>
+                  <th>Duration</th>
+                  <th>Failure / Result</th>
+                  <th style="text-align:right;">Re-run</th>
+                </tr>
+              </thead>
+              <tbody id="jobsBody">
+                <tr><td colspan="7" style="text-align:center; padding:18px;">Loading job runs...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" role="region" aria-label="Notifications"></div>
+  <script src="js/core/utils.js"></script>
+  <script src="js/core/theme.js"></script>
+  <script src="js/core/toast.js"></script>
+  <script src="js/core/modal.js"></script>
+  <script src="js/core/api.js"></script>
+  <script src="js/core/nav.js"></script>
+  <script src="js/core/auth.js"></script>
+  <script src="js/core/offline-sync.js"></script>
+  <script src="js/core/realtime.js"></script>
+  <script src="js/pages/jobs.js"></script>
+</body>
+</html>

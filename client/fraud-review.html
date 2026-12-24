@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <script src="js/core/theme-init.js"></script>
+  <title>Anti-Proxy &amp; Fraud Review Queue | Smart Attendance</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎓</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <div class="app-container">
+    <aside class="sidebar" aria-label="Main navigation">
+      <div class="sidebar-header"><div class="sidebar-logo-icon" aria-hidden="true"><i class="fas fa-graduation-cap"></i></div><div class="sidebar-brand"><h1>Smart Attendance</h1><span>Ecosystem v3.0</span></div></div>
+      <nav class="sidebar-nav"></nav>
+      <div class="sidebar-footer">
+        <div class="user-profile-badge">
+          <div class="user-profile-meta"><div class="user-avatar">US</div><div class="user-info"><span class="user-name current-user-name">User</span><span class="user-role current-user-role">Role</span></div></div>
+          <button type="button" class="logout-btn" id="sidebarLogoutBtn" title="Sign out" style="padding:6px 10px; font-size:12px;"><i class="fas fa-sign-out-alt" aria-hidden="true"></i></button>
+        </div>
+      </div>
+    </aside>
+
+    <div class="main-wrapper">
+      <header class="top-header">
+        <div class="header-left">
+          <button type="button" class="mobile-toggle" aria-label="Toggle navigation"><i class="fas fa-bars" aria-hidden="true"></i></button>
+          <div class="header-title-block">
+            <h2>Anti-Proxy &amp; Fraud Review Queue</h2>
+            <p>Review flagged attendance anomalies with forensic evidence, manage device-binding approvals, and tune alert sensitivity</p>
+          </div>
+        </div>
+        <div class="header-right" style="display:flex; gap:10px; align-items:center;">
+          <button type="button" id="refreshFraudBtn" class="btn btn-secondary btn-sm"><i class="fas fa-rotate" aria-hidden="true"></i> Refresh</button>
+          <button type="button" class="logout-btn" id="headerLogoutBtn"><i class="fas fa-sign-out-alt" aria-hidden="true"></i><span>Logout</span></button>
+        </div>
+      </header>
+
+      <main id="main-content" class="page-body">
+        <!-- KPI Summary Strip -->
+        <section class="stats-grid" style="margin-bottom:24px;">
+          <div class="stat-card">
+            <div class="stat-label">Open Fraud Alerts</div>
+            <div class="stat-value" id="openAlertsVal">0</div>
+            <div class="stat-sub" id="totalAlertsSub">0 total flagged</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Confirmed Proxy</div>
+            <div class="stat-value" id="confirmedAlertsVal">0</div>
+            <div class="stat-sub">Audited &amp; actioned</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Dismissed (False Positives)</div>
+            <div class="stat-value" id="dismissedAlertsVal">0</div>
+            <div class="stat-sub">Cleared by faculty/HoD</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Pending Device Approvals</div>
+            <div class="stat-value" id="pendingDevicesVal">0</div>
+            <div class="stat-sub" id="activeThresholdSub">Threshold: 40/100</div>
+          </div>
+        </section>
+
+        <!-- Configurable Fraud Sensitivity Panel (HoD / Admin editable) -->
+        <section class="filter-card" id="fraudPolicyCard" style="margin-bottom:24px;">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
+            <div>
+              <h3 style="font-size:16px; font-weight:700; margin-bottom:2px;"><i class="fas fa-sliders" style="color:var(--primary-500);" aria-hidden="true"></i> Detection Sensitivity &amp; False-Positive Threshold</h3>
+              <p style="font-size:12px; color:var(--text-muted); margin:0;">Higher alert threshold reduces false positives; lower threshold increases proxy detection sensitivity.</p>
+            </div>
+            <span class="badge badge-info" id="policyEditModeBadge">Policy</span>
+          </div>
+          <form id="fraudPolicyForm" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:12px; align-items:end;">
+            <div class="form-group">
+              <label for="policyAlertThreshold">Alert Threshold (10-95)</label>
+              <input type="number" id="policyAlertThreshold" class="form-control" min="10" max="95" value="40" required>
+            </div>
+            <div class="form-group">
+              <label for="policyMaxFacDist">Faculty Distance Limit (m)</label>
+              <input type="number" id="policyMaxFacDist" class="form-control" min="15" max="2000" value="100" required>
+            </div>
+            <div class="form-group">
+              <label for="policyIpWindow">IP Cluster Window (s)</label>
+              <input type="number" id="policyIpWindow" class="form-control" min="1" max="60" value="5" required>
+            </div>
+            <div class="form-group">
+              <label for="policyRotationSec">QR Rotation (15-30s)</label>
+              <input type="number" id="policyRotationSec" class="form-control" min="15" max="30" value="20" required>
+            </div>
+            <div class="form-group">
+              <label style="display:flex; align-items:center; gap:6px; font-size:12px; margin-bottom:6px;"><input type="checkbox" id="policyDeviceBinding" checked> Enforce Device Binding</label>
+              <label style="display:flex; align-items:center; gap:6px; font-size:12px;"><input type="checkbox" id="policyProxDefault"> 3-Digit Code by Default</label>
+            </div>
+            <div>
+              <button type="submit" id="saveFraudPolicyBtn" class="btn btn-primary btn-sm"><i class="fas fa-save" aria-hidden="true"></i> Save Policy</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- Fraud Review Queue -->
+        <section class="table-card" style="margin-bottom:24px;">
+          <div class="table-card-header" style="flex-wrap:wrap; gap:10px;">
+            <div class="table-card-title"><i class="fas fa-user-shield" style="color:var(--danger-color);" aria-hidden="true"></i><span>Flagged Proxy Attendance Alerts</span></div>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <select id="fraudStatusFilter" class="form-control" style="width:auto; padding:4px 10px;" aria-label="Filter fraud alerts by status">
+                <option value="">All Statuses</option>
+                <option value="open" selected>Open</option>
+                <option value="confirmed">Confirmed</option>
+                <option value="dismissed">Dismissed</option>
+              </select>
+              <select id="fraudMinScoreFilter" class="form-control" style="width:auto; padding:4px 10px;" aria-label="Filter fraud alerts by minimum score">
+                <option value="">Any Score</option>
+                <option value="40">Score &ge; 40</option>
+                <option value="70">High Risk (&ge; 70)</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-responsive" tabindex="0">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Score</th>
+                  <th>Subject / Date</th>
+                  <th>Students Involved</th>
+                  <th>Triggered Signals</th>
+                  <th>Status</th>
+                  <th style="text-align:right;">Evidence &amp; Actions</th>
+                </tr>
+              </thead>
+              <tbody id="fraudAlertsBody">
+                <tr><td colspan="6" style="text-align:center; padding:18px;">Loading fraud alerts...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Student New-Device Binding Approval Queue -->
+        <section class="table-card">
+          <div class="table-card-header">
+            <div class="table-card-title"><i class="fas fa-mobile-screen" style="color:var(--warning-color);" aria-hidden="true"></i><span>Pending Student Device Binding Approvals</span></div>
+          </div>
+          <div class="table-responsive" tabindex="0">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Student</th>
+                  <th>Cohort</th>
+                  <th>Current Bound Device</th>
+                  <th>Requested New Device</th>
+                  <th>Requested At</th>
+                  <th style="text-align:right;">Decision</th>
+                </tr>
+              </thead>
+              <tbody id="deviceRequestsBody">
+                <tr><td colspan="6" style="text-align:center; padding:18px;">Loading device requests...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Forensic Evidence Inspection Dialog -->
+  <dialog id="evidenceDialog" class="app-dialog" aria-labelledby="evidenceDialogTitle">
+    <div class="dialog-header">
+      <h3 id="evidenceDialogTitle">Fraud Alert Evidence</h3>
+      <button type="button" class="dialog-close" data-close-dialog="evidenceDialog" aria-label="Close">&times;</button>
+    </div>
+    <div class="dialog-body" id="evidenceDialogBody" style="max-height:65vh; overflow:auto; font-size:13px;"></div>
+    <div class="dialog-footer" id="evidenceDialogFooter"></div>
+  </dialog>
+
+  <div id="toast-container" class="toast-container" role="region" aria-label="Notifications"></div>
+  <script src="js/core/utils.js"></script>
+  <script src="js/core/theme.js"></script>
+  <script src="js/core/toast.js"></script>
+  <script src="js/core/modal.js"></script>
+  <script src="js/core/api.js"></script>
+  <script src="js/core/nav.js"></script>
+  <script src="js/core/auth.js"></script>
+  <script src="js/core/offline-sync.js"></script>
+  <script src="js/core/realtime.js"></script>
+  <script src="js/pages/fraud-review.js"></script>
+</body>
+</html>

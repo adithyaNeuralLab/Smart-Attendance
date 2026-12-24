@@ -1,4 +1,5 @@
 const QRCode = require('qrcode');
+const env = require('../config/env');
 const QrAttendanceToken = require('../models/QrAttendanceToken');
 const BiometricCheckin = require('../models/BiometricCheckin');
 const AttendanceCorrection = require('../models/AttendanceCorrection');
@@ -7,14 +8,79 @@ const AttendanceRecord = require('../models/AttendanceRecord');
 const Subject = require('../models/Subject');
 const Student = require('../models/Student');
 const Campus = require('../models/Campus');
-const { isValidObjectId, isValidDateString, asCleanString, VALID_ATTENDANCE_STATUSES } = require('../middleware/validate');
-const { validateGeofence } = require('../utils/geoUtils');
-const { generateRandomToken, sha256Hex, buildRegisterSignature } = require('../utils/cryptoSecurity');
+const FraudAlert = require('../models/FraudAlert');
+const FraudSettings = require('../models/FraudSettings');
+const { isValidObjectId, asCleanString, VALID_ATTENDANCE_STATUSES } = require('../middleware/validate');
+const { haversineMeters, validateGeofence } = require('../utils/geoUtils');
+const {
+  generateRandomToken,
+  generateNumericOtp,
+  sha256Hex,
+  buildRegisterSignature
+} = require('../utils/cryptoSecurity');
+const {
+  DEFAULT_FRAUD_POLICY,
+  computeDeviceFingerprintHash,
+  signRotatingQrPayload,
+  verifyRotatingQrPayload,
+  evaluateFraudSignals
+} = require('../utils/fraudEngine');
 const { ensureSubjectAccess, toDateString } = require('./attendanceController');
 const { recordAudit } = require('../utils/auditLogger');
 const { sendNotification } = require('../services/notificationService');
 const { invalidateAttendanceCaches } = require('../services/cacheService');
 const eventBus = require('../utils/eventBus');
+
+async function resolveFraudPolicy(campusId = null) {
+  const campusPolicy = campusId ? await FraudSettings.findOne({ campusId }).lean() : null;
+  const globalPolicy = campusPolicy || (await FraudSettings.findOne({ campusId: null }).lean());
+  return {
+    ...DEFAULT_FRAUD_POLICY,
+    alertThreshold: env.FRAUD_ALERT_THRESHOLD,
+    defaultRotationIntervalSeconds: env.FRAUD_QR_ROTATION_SECONDS,
+    ...(globalPolicy || {})
+  };
+}
+
+function buildRotatingEnvelope({ tokenId, secret, intervalSeconds }) {
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + intervalSeconds * 1000);
+  const nonce = generateRandomToken(8);
+  const expMs = expiresAt.getTime();
+  const sig = signRotatingQrPayload({ tokenId, nonce, expiresAtMs: expMs, secret });
+  const encodedPayload = `RQR1|${tokenId}|${nonce}|${expMs}|${sig}`;
+  return {
+    nonce,
+    sig,
+    issuedAt: now,
+    expiresAt,
+    expMs,
+    encodedPayload
+  };
+}
+
+function parseQrScanInput(body = {}) {
+  const rawPayload = asCleanString(body.qrPayload || body.tokenId || '', 400);
+  if (rawPayload.startsWith('RQR1|')) {
+    const parts = rawPayload.split('|');
+    if (parts.length === 5) {
+      return {
+        isRotatingPayload: true,
+        tokenId: parts[1],
+        nonce: parts[2],
+        exp: Number(parts[3]),
+        sig: parts[4]
+      };
+    }
+  }
+  return {
+    isRotatingPayload: Boolean(body.nonce && body.sig),
+    tokenId: asCleanString(body.tokenId || rawPayload, 120),
+    nonce: asCleanString(body.nonce || '', 64),
+    exp: body.exp !== undefined ? Number(body.exp) : null,
+    sig: asCleanString(body.sig || '', 128)
+  };
+}
 
 async function recalculateSessionCounts(sessionId) {
   const counts = await AttendanceRecord.aggregate([
@@ -60,7 +126,7 @@ async function getOrCreateDailySession({ subject, dateString, userId, markingMod
   return session;
 }
 
-// 1. Dynamic QR Code Generation (Faculty)
+// 1. Dynamic / Rotating QR Code Generation (Faculty) + Optional 3-Digit Proximity Challenge
 exports.generateQrSession = async (req, res, next) => {
   try {
     const {
@@ -71,7 +137,12 @@ exports.generateQrSession = async (req, res, next) => {
       lat,
       lng,
       radiusMeters,
-      requireBiometric = false
+      requireBiometric = false,
+      rotatingEnabled = false,
+      rotationIntervalSeconds,
+      proximityChallengeEnabled,
+      facultyLat,
+      facultyLng
     } = req.body;
 
     if (!subjectId || !isValidObjectId(String(subjectId))) {
@@ -86,6 +157,7 @@ exports.generateQrSession = async (req, res, next) => {
       return res.status(403).json({ success: false, message: 'Not authorized for this subject.' });
     }
 
+    const policy = await resolveFraudPolicy(subject.campusId || null);
     const campus = subject.campusId ? await Campus.findById(subject.campusId) : await Campus.findOne({ active: true });
     const fence = {
       lat: lat !== undefined && lat !== '' ? Number(lat) : campus?.geofence?.lat ?? 13.0306,
@@ -96,9 +168,34 @@ exports.generateQrSession = async (req, res, next) => {
           : campus?.geofence?.radiusMeters ?? 500
     };
 
+    const liveFacultyLoc = {
+      lat: facultyLat !== undefined && facultyLat !== '' ? Number(facultyLat) : fence.lat,
+      lng: facultyLng !== undefined && facultyLng !== '' ? Number(facultyLng) : fence.lng,
+      updatedAt: new Date()
+    };
+
     const ttlMinutes = Math.min(60, Math.max(1, Number(expiresInMinutes) || 5));
     const tokenId = `QR-${subject.subjectCode}-${generateRandomToken(10).toUpperCase()}`;
     const expiresAt = new Date(Date.now() + ttlMinutes * 60 * 1000);
+
+    const isRotating = Boolean(rotatingEnabled);
+    const intervalSec = Math.min(
+      30,
+      Math.max(15, Number(rotationIntervalSeconds) || policy.defaultRotationIntervalSeconds || 20)
+    );
+    const rotationSecret = isRotating ? generateRandomToken(24) : '';
+    const rotEnv = isRotating
+      ? buildRotatingEnvelope({ tokenId, secret: rotationSecret, intervalSeconds: intervalSec })
+      : null;
+
+    const enableProx =
+      proximityChallengeEnabled !== undefined
+        ? Boolean(proximityChallengeEnabled)
+        : Boolean(policy.requireProximityChallengeByDefault);
+    const proxCode = enableProx ? generateNumericOtp(3) : '';
+    const proxExpiresAt = enableProx
+      ? new Date(Date.now() + env.FRAUD_PROXIMITY_CODE_TTL_SECONDS * 1000)
+      : null;
 
     // Ensure session exists on that date
     await getOrCreateDailySession({
@@ -117,17 +214,38 @@ exports.generateQrSession = async (req, res, next) => {
       expiresAt,
       requireGeofence: Boolean(requireGeofence),
       geofence: fence,
+      facultyLocation: liveFacultyLoc,
+      rotatingEnabled: isRotating,
+      rotationIntervalSeconds: intervalSec,
+      rotationSecret,
+      currentNonce: rotEnv ? rotEnv.nonce : '',
+      nonceIssuedAt: rotEnv ? rotEnv.issuedAt : null,
+      nonceExpiresAt: rotEnv ? rotEnv.expiresAt : null,
+      issuedNonces: rotEnv
+        ? [
+            {
+              nonce: rotEnv.nonce,
+              sig: rotEnv.sig,
+              issuedAt: rotEnv.issuedAt,
+              expiresAt: rotEnv.expiresAt
+            }
+          ]
+        : [],
+      proximityChallengeEnabled: enableProx,
+      proximityCode: proxCode,
+      proximityCodeExpiresAt: proxExpiresAt,
       requireBiometric: Boolean(requireBiometric)
     });
 
-    const qrDataUrl = await QRCode.toDataURL(tokenId, { width: 240, margin: 2 });
+    const qrContent = rotEnv ? rotEnv.encodedPayload : tokenId;
+    const qrDataUrl = await QRCode.toDataURL(qrContent, { width: 240, margin: 2 });
 
     await recordAudit({
       req,
       action: 'QR_SESSION_GENERATED',
       targetType: 'QrAttendanceToken',
       targetId: qrDoc._id,
-      details: `Generated QR ${tokenId} for ${subject.subjectCode} (${ttlMinutes}m)`
+      details: `Generated ${isRotating ? `rotating (${intervalSec}s)` : 'dynamic'} QR ${tokenId} for ${subject.subjectCode} (${ttlMinutes}m${enableProx ? ', 3-digit proximity challenge ON' : ''})`
     });
 
     res.status(201).json({
@@ -135,12 +253,21 @@ exports.generateQrSession = async (req, res, next) => {
       data: {
         tokenId,
         qrDataUrl,
+        qrPayload: qrContent,
+        rotatingEnabled: isRotating,
+        rotationIntervalSeconds: intervalSec,
+        nonce: rotEnv ? rotEnv.nonce : null,
+        nonceExpiresAt: rotEnv ? rotEnv.expiresAt : null,
+        proximityChallengeEnabled: enableProx,
+        proximityCode: enableProx ? proxCode : null,
+        proximityCodeExpiresAt: proxExpiresAt,
         subjectCode: subject.subjectCode,
         subjectName: subject.subjectName,
         dateString,
         expiresAt,
         requireGeofence: qrDoc.requireGeofence,
-        geofence: qrDoc.geofence
+        geofence: qrDoc.geofence,
+        facultyLocation: qrDoc.facultyLocation
       }
     });
   } catch (err) {
@@ -148,22 +275,166 @@ exports.generateQrSession = async (req, res, next) => {
   }
 };
 
-// 2. Student QR + GPS/Geofence Check-In
-exports.scanQrAttendance = async (req, res, next) => {
+// 1b. Rotate Active QR Nonce (HMAC-signed, every 15-30s) & Optional Proximity Challenge Refresh
+exports.rotateQrSession = async (req, res, next) => {
   try {
-    const tokenId = asCleanString(req.body.tokenId, 120);
-    const { lat, lng } = req.body;
-
-    if (!tokenId) {
-      return res.status(400).json({ success: false, message: 'QR tokenId is required.' });
+    const tokenId = asCleanString(req.params.tokenId, 120);
+    const qrDoc = await QrAttendanceToken.findOne({ tokenId, active: true }).populate('subjectId');
+    if (!qrDoc) {
+      return res.status(404).json({ success: false, message: 'Active QR session not found.' });
+    }
+    if (qrDoc.expiresAt < new Date()) {
+      return res.status(410).json({ success: false, message: 'QR session has expired.' });
+    }
+    if (!(await ensureSubjectAccess(req.user, qrDoc.subjectId, qrDoc.dateString))) {
+      return res.status(403).json({ success: false, message: 'Not authorized to rotate this QR session.' });
     }
 
-    const qrDoc = await QrAttendanceToken.findOne({ tokenId, active: true }).populate('subjectId');
+    if (!qrDoc.rotationSecret) {
+      qrDoc.rotationSecret = generateRandomToken(24);
+    }
+    qrDoc.rotatingEnabled = true;
+
+    const intervalSec = Math.min(30, Math.max(15, Number(qrDoc.rotationIntervalSeconds) || 20));
+    const rotEnv = buildRotatingEnvelope({
+      tokenId: qrDoc.tokenId,
+      secret: qrDoc.rotationSecret,
+      intervalSeconds: intervalSec
+    });
+
+    qrDoc.currentNonce = rotEnv.nonce;
+    qrDoc.nonceIssuedAt = rotEnv.issuedAt;
+    qrDoc.nonceExpiresAt = rotEnv.expiresAt;
+    // Retain last 20 issued nonces for audit/validation while keeping array bounded
+    qrDoc.issuedNonces.push({
+      nonce: rotEnv.nonce,
+      sig: rotEnv.sig,
+      issuedAt: rotEnv.issuedAt,
+      expiresAt: rotEnv.expiresAt
+    });
+    if (qrDoc.issuedNonces.length > 20) {
+      qrDoc.issuedNonces = qrDoc.issuedNonces.slice(-20);
+    }
+
+    if (req.body && req.body.facultyLat !== undefined && req.body.facultyLng !== undefined) {
+      qrDoc.facultyLocation = {
+        lat: Number(req.body.facultyLat),
+        lng: Number(req.body.facultyLng),
+        updatedAt: new Date()
+      };
+    }
+
+    // Refresh proximity 3-digit code if requested or expired
+    if (
+      qrDoc.proximityChallengeEnabled &&
+      (req.body?.refreshProximityCode === true ||
+        !qrDoc.proximityCodeExpiresAt ||
+        qrDoc.proximityCodeExpiresAt <= new Date())
+    ) {
+      qrDoc.proximityCode = generateNumericOtp(3);
+      qrDoc.proximityCodeExpiresAt = new Date(Date.now() + env.FRAUD_PROXIMITY_CODE_TTL_SECONDS * 1000);
+    }
+
+    await qrDoc.save();
+    const qrDataUrl = await QRCode.toDataURL(rotEnv.encodedPayload, { width: 240, margin: 2 });
+
+    res.status(200).json({
+      success: true,
+      data: {
+        tokenId: qrDoc.tokenId,
+        qrPayload: rotEnv.encodedPayload,
+        qrDataUrl,
+        nonce: rotEnv.nonce,
+        nonceExpiresAt: rotEnv.expiresAt,
+        rotationIntervalSeconds: intervalSec,
+        proximityChallengeEnabled: qrDoc.proximityChallengeEnabled,
+        proximityCode: qrDoc.proximityChallengeEnabled ? qrDoc.proximityCode : null,
+        proximityCodeExpiresAt: qrDoc.proximityCodeExpiresAt
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// 2. Student QR + Rotating Nonce + Proximity Challenge + GPS + Fraud Signal Evaluation
+exports.scanQrAttendance = async (req, res, next) => {
+  try {
+    const parsed = parseQrScanInput(req.body);
+    const { lat, lng, gpsAccuracy, gpsMocked = false, proximityCode } = req.body;
+
+    if (!parsed.tokenId) {
+      return res.status(400).json({ success: false, message: 'QR tokenId or rotating qrPayload is required.' });
+    }
+
+    const qrDoc = await QrAttendanceToken.findOne({ tokenId: parsed.tokenId, active: true }).populate('subjectId');
     if (!qrDoc) {
       return res.status(404).json({ success: false, message: 'Invalid or inactive QR code.' });
     }
     if (qrDoc.expiresAt < new Date()) {
       return res.status(410).json({ success: false, message: 'This QR session has expired.' });
+    }
+
+    // Verify rotating HMAC-signed nonce if enabled
+    if (qrDoc.rotatingEnabled) {
+      const check = verifyRotatingQrPayload({
+        tokenId: qrDoc.tokenId,
+        nonce: parsed.nonce,
+        expiresAtMs: parsed.exp,
+        sig: parsed.sig,
+        secret: qrDoc.rotationSecret
+      });
+      if (!check.valid) {
+        return res.status(check.expired ? 410 : 403).json({
+          success: false,
+          code: check.expired ? 'QR_NONCE_EXPIRED' : 'QR_SIGNATURE_INVALID',
+          message: check.reason
+        });
+      }
+
+      const matchedNonce = (qrDoc.issuedNonces || []).find(
+        (n) => n.nonce === parsed.nonce && n.sig === parsed.sig
+      );
+      if (!matchedNonce) {
+        return res.status(403).json({
+          success: false,
+          code: 'QR_NONCE_UNKNOWN',
+          message: 'Unrecognized rotating QR nonce.'
+        });
+      }
+      if (new Date(matchedNonce.expiresAt) <= new Date()) {
+        return res.status(410).json({
+          success: false,
+          code: 'QR_NONCE_EXPIRED',
+          message: 'Rotating QR code expired. Scan the live projected code.'
+        });
+      }
+    }
+
+    // Verify optional 3-digit proximity challenge code within 60s window
+    if (qrDoc.proximityChallengeEnabled) {
+      const cleanCode = asCleanString(String(proximityCode || ''), 10);
+      if (!cleanCode) {
+        return res.status(403).json({
+          success: false,
+          code: 'PROXIMITY_CODE_REQUIRED',
+          message: 'A 3-digit classroom proximity code is required for this session.'
+        });
+      }
+      if (!qrDoc.proximityCodeExpiresAt || qrDoc.proximityCodeExpiresAt < new Date()) {
+        return res.status(410).json({
+          success: false,
+          code: 'PROXIMITY_CODE_EXPIRED',
+          message: 'The 3-digit proximity challenge code has expired. Ask faculty for the refreshed code.'
+        });
+      }
+      if (cleanCode !== qrDoc.proximityCode) {
+        return res.status(403).json({
+          success: false,
+          code: 'PROXIMITY_CODE_INVALID',
+          message: 'Incorrect 3-digit proximity code.'
+        });
+      }
     }
 
     const subject = qrDoc.subjectId;
@@ -194,6 +465,38 @@ exports.scanQrAttendance = async (req, res, next) => {
       markingMode: qrDoc.requireGeofence ? 'GPS' : 'QR'
     });
 
+    const studentDoc = await Student.findById(req.user.id).select(
+      'name usn campusId boundDevice lastScanTelemetry'
+    );
+
+    const rawSalt = asCleanString(req.body.deviceSalt || req.headers['x-device-salt'] || '', 128);
+    const rawPlatform = asCleanString(req.body.devicePlatform || req.headers['x-device-platform'] || 'web', 80);
+    const rawExplicitFp = asCleanString(
+      req.body.deviceFingerprint || req.headers['x-device-fingerprint'] || '',
+      128
+    );
+    let deviceFingerprintHash = '';
+    if (rawSalt) {
+      deviceFingerprintHash = computeDeviceFingerprintHash({
+        userAgent: String(req.headers['user-agent'] || ''),
+        platform: rawPlatform,
+        clientSalt: rawSalt
+      });
+    } else if (rawExplicitFp) {
+      deviceFingerprintHash = sha256Hex(rawExplicitFp);
+    } else if (studentDoc?.boundDevice?.fingerprintHash) {
+      deviceFingerprintHash = studentDoc.boundDevice.fingerprintHash;
+    }
+
+    const ipAddress = String(
+      req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.ip || ''
+    ).slice(0, 64);
+    const scannedAt = new Date();
+    const facultyDistanceMeters =
+      qrDoc.facultyLocation && lat !== undefined && lng !== undefined
+        ? haversineMeters(lat, lng, qrDoc.facultyLocation.lat, qrDoc.facultyLocation.lng)
+        : null;
+
     await AttendanceRecord.findOneAndUpdate(
       { sessionId: session._id, studentId: req.user.id },
       {
@@ -209,14 +512,149 @@ exports.scanQrAttendance = async (req, res, next) => {
             distanceMeters: geoResult.distanceMeters
           },
           remarks: `QR Verified (${geoResult.distanceMeters ?? 0}m)`,
-          markedAt: new Date()
+          markedAt: scannedAt
         }
       },
       { upsert: true, runValidators: true }
     );
 
+    // Evaluate Anti-Proxy Fraud Signals
+    const policy = await resolveFraudPolicy(subject.campusId || studentDoc?.campusId || null);
+    const priorSessionScans = qrDoc.scanEvents || [];
+    const fraudEval = evaluateFraudSignals(
+      {
+        studentId: req.user.id,
+        deviceFingerprintHash,
+        ipAddress,
+        lat,
+        lng,
+        gpsAccuracy,
+        gpsMocked: Boolean(gpsMocked),
+        scannedAt,
+        previousScan: studentDoc?.lastScanTelemetry || null,
+        sessionScans: priorSessionScans,
+        facultyLocation: qrDoc.facultyLocation
+      },
+      policy
+    );
+
     qrDoc.usedByStudents.push(req.user.id);
+    qrDoc.scanEvents.push({
+      studentId: req.user.id,
+      usn: req.user.usn || studentDoc?.usn || '',
+      name: req.user.name || studentDoc?.name || '',
+      deviceFingerprintHash,
+      ipAddress,
+      lat: lat !== undefined ? Number(lat) : null,
+      lng: lng !== undefined ? Number(lng) : null,
+      gpsAccuracy: gpsAccuracy !== undefined && gpsAccuracy !== '' ? Number(gpsAccuracy) : null,
+      gpsMocked: Boolean(gpsMocked),
+      distanceFromFacultyMeters: facultyDistanceMeters,
+      scannedAt
+    });
     await qrDoc.save();
+
+    if (studentDoc && lat !== undefined && lng !== undefined) {
+      studentDoc.lastScanTelemetry = {
+        lat: Number(lat),
+        lng: Number(lng),
+        scannedAt,
+        sessionId: session._id
+      };
+      await studentDoc.save();
+    }
+
+    let flaggedAlert = null;
+    if (fraudEval.shouldFlag) {
+      // Collect all students implicated by shared device or IP cluster signals
+      const implicatedIds = new Set([String(req.user.id)]);
+      for (const sig of fraudEval.signals) {
+        if (sig.evidence && Array.isArray(sig.evidence.studentIds)) {
+          sig.evidence.studentIds.forEach((id) => implicatedIds.add(String(id)));
+        }
+      }
+
+      const implicatedDocs = await Student.find({ _id: { $in: Array.from(implicatedIds) } })
+        .select('usn name')
+        .lean();
+      const studentsList = implicatedDocs.map((s) => ({
+        studentId: s._id,
+        usn: s.usn,
+        name: s.name
+      }));
+
+      // Aggregate into existing open alert for same session + device/IP cluster if present
+      const existingOpen = deviceFingerprintHash
+        ? await FraudAlert.findOne({
+            sessionId: session._id,
+            status: 'open',
+            'evidence.deviceHashPrefix': deviceFingerprintHash.slice(0, 12)
+          })
+        : null;
+
+      if (existingOpen) {
+        const mergedStudentsMap = new Map(
+          existingOpen.students.map((st) => [String(st.studentId), st])
+        );
+        studentsList.forEach((st) => mergedStudentsMap.set(String(st.studentId), st));
+        existingOpen.students = Array.from(mergedStudentsMap.values());
+        existingOpen.signals = fraudEval.signals;
+        existingOpen.score = Math.max(existingOpen.score, fraudEval.score);
+        existingOpen.severity = fraudEval.severity;
+        existingOpen.thresholdUsed = fraudEval.thresholdUsed;
+        existingOpen.evidence = {
+          ...(existingOpen.evidence || {}),
+          deviceHashPrefix: deviceFingerprintHash ? deviceFingerprintHash.slice(0, 12) : '',
+          ipAddress,
+          latestScanAt: scannedAt.toISOString(),
+          distanceFromFacultyMeters: facultyDistanceMeters,
+          gpsAccuracy: gpsAccuracy !== undefined ? Number(gpsAccuracy) : null,
+          gpsMocked: Boolean(gpsMocked)
+        };
+        await existingOpen.save();
+        flaggedAlert = existingOpen;
+      } else {
+        flaggedAlert = await FraudAlert.create({
+          sessionId: session._id,
+          qrTokenId: qrDoc.tokenId,
+          subjectId: subject._id,
+          campusId: subject.campusId || studentDoc?.campusId || null,
+          department: subject.department,
+          dateString: qrDoc.dateString,
+          students: studentsList,
+          signals: fraudEval.signals,
+          score: fraudEval.score,
+          severity: fraudEval.severity,
+          thresholdUsed: fraudEval.thresholdUsed,
+          status: 'open',
+          evidence: {
+            deviceHashPrefix: deviceFingerprintHash ? deviceFingerprintHash.slice(0, 12) : '',
+            ipAddress,
+            latestScanAt: scannedAt.toISOString(),
+            distanceFromFacultyMeters: facultyDistanceMeters,
+            gpsAccuracy: gpsAccuracy !== undefined ? Number(gpsAccuracy) : null,
+            gpsMocked: Boolean(gpsMocked)
+          }
+        });
+      }
+
+      await recordAudit({
+        req,
+        action: 'FRAUD_ALERT_FLAGGED',
+        targetType: 'FraudAlert',
+        targetId: flaggedAlert._id,
+        details: `Flagged proxy risk (score=${flaggedAlert.score}, severity=${flaggedAlert.severity}) in ${subject.subjectCode} (${qrDoc.dateString}): ${fraudEval.signals.map((s) => s.code).join(', ')}`
+      });
+
+      eventBus.broadcast('fraud_alert', {
+        alertId: flaggedAlert._id,
+        sessionId: session._id,
+        subjectCode: subject.subjectCode,
+        score: flaggedAlert.score,
+        severity: flaggedAlert.severity,
+        studentsCount: flaggedAlert.students.length
+      });
+    }
 
     const counts = await recalculateSessionCounts(session._id);
     eventBus.broadcast('attendance_updated', {
@@ -229,7 +667,9 @@ exports.scanQrAttendance = async (req, res, next) => {
     res.status(200).json({
       success: true,
       message: `Attendance marked Present for ${subject.subjectCode} (${qrDoc.dateString}).`,
-      distanceMeters: geoResult.distanceMeters
+      distanceMeters: geoResult.distanceMeters,
+      fraudFlagged: Boolean(flaggedAlert),
+      fraudScore: fraudEval.score
     });
   } catch (err) {
     next(err);

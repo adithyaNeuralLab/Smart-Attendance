@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const {
   generateQrSession,
+  rotateQrSession,
   scanQrAttendance,
   rfidTapCheckin,
   updateBiometricConsent,
@@ -20,8 +21,9 @@ const { idempotencyMiddleware } = require('../middleware/idempotency');
 
 router.use(protect);
 
-// QR + GPS/Geofencing
+// QR + Rotating HMAC Nonces + Proximity Challenge + GPS/Geofencing
 router.post('/qr/generate', requireTeacherOrAdmin, generateQrSession);
+router.post('/qr/:tokenId/rotate', requireTeacherOrAdmin, rotateQrSession);
 router.post('/qr/scan', requireStudent, scanQrAttendance);
 
 // NFC / RFID Smart ID

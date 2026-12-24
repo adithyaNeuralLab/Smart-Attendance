@@ -86,10 +86,11 @@
             <button type="button" id="detectGpsBtn" class="btn btn-secondary btn-sm" style="padding:4px 8px; font-size:11px;">Use GPS</button>
           </div>
           <form id="studentQrScanForm" style="display:flex; flex-direction:column; gap:8px;">
-            <input type="text" id="qrTokenInput" class="form-control" placeholder="Enter or paste Dynamic QR Token ID" required style="font-family:monospace;">
-            <div style="display:grid; grid-template-columns:1fr 1fr auto; gap:6px;">
+            <input type="text" id="qrTokenInput" class="form-control" placeholder="Paste Dynamic or Rotating QR Payload" required style="font-family:monospace;">
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr auto; gap:6px;">
               <input type="number" step="any" id="scanLat" class="form-control" value="13.0306" aria-label="Latitude">
               <input type="number" step="any" id="scanLng" class="form-control" value="77.5649" aria-label="Longitude">
+              <input type="text" id="scanProximityCode" class="form-control" placeholder="3-digit code" maxlength="3" pattern="[0-9]{3}" aria-label="Optional 3-digit classroom proximity code" style="font-family:monospace;">
               <button type="submit" class="btn btn-success btn-sm">Scan</button>
             </div>
           </form>
@@ -380,6 +381,7 @@
   <script src="js/core/toast.js"></script>
   <script src="js/core/modal.js"></script>
   <script src="js/core/api.js"></script>
+  <script src="js/core/device-fingerprint.js"></script>
   <script src="js/core/auth.js"></script>
   <script src="js/core/realtime.js"></script>
   <script src="js/pages/student-dashboard.js"></script>

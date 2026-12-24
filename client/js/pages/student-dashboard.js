@@ -403,6 +403,8 @@ function renderAcademicCalendar(events) {
     .join('');
 }
 
+let lastGpsAccuracy = null;
+
 function detectStudentGps() {
   if (!navigator.geolocation) {
     showToast('GPS Unavailable', 'Browser geolocation unavailable; using campus defaults.', 'info');
@@ -412,6 +414,7 @@ function detectStudentGps() {
     (pos) => {
       document.getElementById('scanLat').value = pos.coords.latitude.toFixed(6);
       document.getElementById('scanLng').value = pos.coords.longitude.toFixed(6);
+      lastGpsAccuracy = typeof pos.coords.accuracy === 'number' ? Math.round(pos.coords.accuracy) : null;
       showToast('GPS Locked', 'Coordinates updated from device GPS.', 'success');
     },
     () => showToast('GPS Denied', 'Could not read GPS location; using manual coordinates.', 'warning')
@@ -421,16 +424,30 @@ function detectStudentGps() {
 async function handleQrScan(e) {
   e.preventDefault();
   try {
+    const rawVal = document.getElementById('qrTokenInput').value.trim();
+    const proximityCode = document.getElementById('scanProximityCode')?.value.trim() || '';
+    const deviceInfo =
+      window.DeviceBinding && typeof window.DeviceBinding.getDeviceBindingPayload === 'function'
+        ? window.DeviceBinding.getDeviceBindingPayload()
+        : {};
+
+    const payload = {
+      ...(rawVal.startsWith('RQR1|') ? { qrPayload: rawVal } : { tokenId: rawVal }),
+      lat: Number(document.getElementById('scanLat').value),
+      lng: Number(document.getElementById('scanLng').value),
+      ...(lastGpsAccuracy !== null ? { gpsAccuracy: lastGpsAccuracy } : {}),
+      ...(proximityCode ? { proximityCode } : {}),
+      ...deviceInfo
+    };
+
     const res = await apiFetch('/attendance-modes/qr/scan', {
       method: 'POST',
-      body: {
-        tokenId: document.getElementById('qrTokenInput').value.trim(),
-        lat: Number(document.getElementById('scanLat').value),
-        lng: Number(document.getElementById('scanLng').value)
-      }
+      body: payload
     });
     showToast('Attendance Marked', res.message || 'QR attendance verified!', 'success');
     document.getElementById('qrTokenInput').value = '';
+    const proxEl = document.getElementById('scanProximityCode');
+    if (proxEl) proxEl.value = '';
     loadStudentDashboard();
   } catch (err) {
     showToast('QR Scan Failed', err.message, 'error');

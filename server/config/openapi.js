@@ -139,7 +139,12 @@ const OPERATION_OVERRIDES = {
 
   // Attendance Modes
   'POST /attendance-modes/qr/generate': {
-    summary: 'Generate dynamic time-limited QR token with GPS geofence'
+    summary:
+      'Generate dynamic or rotating HMAC-signed QR token with optional GPS geofence & 3-digit proximity code'
+  },
+  'POST /attendance-modes/qr/{tokenId}/rotate': {
+    summary:
+      'Rotate HMAC-signed QR nonce (15-30s TTL) and optionally refresh 3-digit proximity challenge'
   },
   'POST /attendance-modes/qr/scan': {
     summary: 'Submit student QR scan with GPS coordinates for verification'
@@ -330,6 +335,31 @@ const OPERATION_OVERRIDES = {
   },
   'GET /reports/export/jobs/{jobRunId}/download': {
     summary: 'Download completed background CSV report export'
+  },
+
+  // Anti-Proxy & Fraud Review
+  'GET /fraud/alerts': {
+    summary:
+      'List proxy attendance fraud alerts with scores, signals, and evidence (Faculty/HoD/Admin)'
+  },
+  'GET /fraud/alerts/{id}': {
+    summary: 'Get detailed fraud alert evidence by ID'
+  },
+  'PUT /fraud/alerts/{id}/review': {
+    summary:
+      'One-click confirm proxy (optionally revoke Present to Absent) or dismiss false positive'
+  },
+  'GET /fraud/settings': {
+    summary: 'Get campus anti-proxy detection thresholds and false-positive tuning settings'
+  },
+  'PUT /fraud/settings': {
+    summary: 'Update configurable fraud alert threshold and anti-proxy policy (HoD/Admin)'
+  },
+  'GET /fraud/device-requests': {
+    summary: 'List student new-device binding approval requests (Faculty/HoD/Admin)'
+  },
+  'PUT /fraud/device-requests/{studentId}/review': {
+    summary: 'Approve or reject a student new-device binding request'
   }
 };
 
@@ -476,6 +506,11 @@ const buildOpenApiSpec = () => ({
     {
       name: 'Jobs',
       description: 'Background job queue (BullMQ/in-process), cron schedules, and cache telemetry'
+    },
+    {
+      name: 'Anti-Proxy & Fraud',
+      description:
+        'Rotating QR nonces, device binding approvals, fraud scoring engine, and review queue'
     }
   ],
   components: {

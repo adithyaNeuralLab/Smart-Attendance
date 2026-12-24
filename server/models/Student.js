@@ -101,7 +101,28 @@ const studentSchema = new mongoose.Schema(
     resetTokenHash: { type: String, default: '' },
     resetTokenExpires: { type: Date, default: null },
     lastLoginIp: { type: String, default: '' },
-    lastLoginAt: { type: Date, default: null }
+    lastLoginAt: { type: Date, default: null },
+    // Anti-Proxy Device Binding & Last Scan Telemetry
+    boundDevice: {
+      fingerprintHash: { type: String, default: '' },
+      platform: { type: String, default: '' },
+      userAgentSummary: { type: String, default: '' },
+      boundAt: { type: Date, default: null },
+      approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null }
+    },
+    pendingDeviceApproval: {
+      fingerprintHash: { type: String, default: '' },
+      platform: { type: String, default: '' },
+      userAgentSummary: { type: String, default: '' },
+      requestedAt: { type: Date, default: null },
+      status: { type: String, enum: ['none', 'pending', 'approved', 'rejected'], default: 'none' }
+    },
+    lastScanTelemetry: {
+      lat: { type: Number, default: null },
+      lng: { type: Number, default: null },
+      scannedAt: { type: Date, default: null },
+      sessionId: { type: mongoose.Schema.Types.ObjectId, ref: 'AttendanceSession', default: null }
+    }
   },
   {
     timestamps: true

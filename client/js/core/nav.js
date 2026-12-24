@@ -46,6 +46,7 @@
       {
         label: 'Governance & System',
         items: [
+          { href: 'fraud-review.html', icon: 'fa-user-shield', label: 'Fraud & Proxy Review' },
           { href: 'governance.html', icon: 'fa-sliders', label: 'Rules, Campus & Backups', adminOnly: true },
           { href: 'jobs.html', icon: 'fa-gears', label: 'Jobs & Schedules', adminOnly: true },
           { href: 'audit-logs.html', icon: 'fa-shield-halved', label: 'Audit Logs', adminOnly: true },

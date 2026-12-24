@@ -322,7 +322,7 @@ test('4. Idempotency-Key replays exact response on POST /attendance/mark and POS
 
   const markBody = {
     subjectId: subj._id,
-    date: '2026-12-19',
+    date: '2025-11-15',
     remarks: 'Idempotent mark test',
     records: students.map((s) => ({ studentId: s._id, status: 'Present' }))
   };
@@ -351,7 +351,7 @@ test('4. Idempotency-Key replays exact response on POST /attendance/mark and POS
   // Only one session exists in DB
   const sessCount = await AttendanceSession.countDocuments({
     subjectId: subj._id,
-    dateString: '2026-12-19'
+    dateString: '2025-11-15'
   });
   assert.equal(sessCount, 1);
 

@@ -125,6 +125,22 @@
           </form>
         </div>
 
+        <!-- Anti-Proxy Fraud Threshold Settings (HoD / Admin only) -->
+        <div class="filter-card" id="fraudSettingsCard" style="display:none;">
+          <h3 style="font-size:16px; font-weight:700; margin-bottom:6px;"><i class="fas fa-user-shield" style="color:var(--danger-color);" aria-hidden="true"></i> Anti-Proxy &amp; Fraud Detection Threshold</h3>
+          <p style="font-size:13px; color:var(--text-muted); margin-bottom:14px;">Configure the alert score threshold (10-95) to balance false-positive rate versus proxy detection sensitivity.</p>
+          <form id="settingsFraudForm" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:12px; align-items:end;">
+            <div class="form-group"><label for="setFraudThreshold">Alert Threshold (10-95)</label><input type="number" id="setFraudThreshold" class="form-control" min="10" max="95" value="40" required></div>
+            <div class="form-group"><label for="setFacultyDistance">Max Faculty Distance (m)</label><input type="number" id="setFacultyDistance" class="form-control" min="15" max="2000" value="100" required></div>
+            <div class="form-group"><label for="setQrRotation">QR Rotation Interval (15-30s)</label><input type="number" id="setQrRotation" class="form-control" min="15" max="30" value="20" required></div>
+            <div class="form-group">
+              <label style="display:flex; align-items:center; gap:6px; font-size:12px; margin-bottom:6px;"><input type="checkbox" id="setEnforceDevice" checked> Enforce Device Binding</label>
+              <label style="display:flex; align-items:center; gap:6px; font-size:12px;"><input type="checkbox" id="setProxDefault"> Default 3-Digit Challenge</label>
+            </div>
+            <div><button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-save" aria-hidden="true"></i> Save Fraud Threshold</button></div>
+          </form>
+        </div>
+
         <!-- Active Device Sessions -->
         <div class="table-card">
           <div class="table-card-header">

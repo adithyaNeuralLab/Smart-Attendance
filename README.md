@@ -67,6 +67,19 @@ flowchart LR
 - **Analytics Response Caching (`server/services/cacheService.js`)**: Redis + in-memory TTL LRU fallback for heavy analytics/insights endpoints (`X-Cache: HIT|MISS`) with automatic invalidation whenever attendance or leave records change.
 - **Idempotency Keys (`server/middleware/idempotency.js`)**: `Idempotency-Key` protection on `POST /api/v1/attendance/mark`, `POST /api/v1/attendance/sessions`, `POST /api/v1/attendance-modes/offline-sync`, and `POST /api/v1/leaves` replays exact responses (`X-Idempotent-Replay: true`) on retries and rejects payload mismatch with `409 Conflict`.
 
+### 9. Anti-Proxy Attendance & Fraud Detection Engine (`fraud-review.html`, `smart-modes.html`, `settings.html`)
+- **Rotating HMAC-Signed QR Codes**: QR payloads refresh every **15–30 seconds** (`POST /api/v1/attendance-modes/qr/:tokenId/rotate`) with server-signed HMAC-SHA256 nonces and live countdown; screenshots or forwarded codes expire automatically (`410 Gone`).
+- **Non-Invasive Device Binding**: First student login binds the account to a hashed fingerprint (`SHA-256(userAgent | platform | stableClientSalt)` — zero invasive browser tracking). Sign-ins from a new device are queued for Faculty/HoD approval (`403 DEVICE_APPROVAL_REQUIRED`).
+- **5-Signal Fraud Scoring Engine (`server/utils/fraudEngine.js`, 0–100 score)**:
+  1. Same device marking attendance for multiple students in one session (`SHARED_DEVICE_MULTI_STUDENT`)
+  2. Same IP address + near-identical timestamp clusters (`IP_TIMESTAMP_CLUSTER`)
+  3. Impossible travel velocity between two scans (`IMPOSSIBLE_TRAVEL`)
+  4. GPS spoofing indicators: `accuracy = 0`, mocked location flag, or bit-identical constant coordinates (`GPS_SPOOFING_INDICATOR`)
+  5. Scan distance exceeding faculty live classroom location limit (`EXCESSIVE_FACULTY_DISTANCE`)
+- **Fraud Review Queue (`fraud-review.html`, `/api/v1/fraud`)**: `FraudAlert` workflow (`open` / `dismissed` / `confirmed`) with forensic evidence inspection, one-click confirm + revoke to Absent, pending device-binding approvals, and full `AuditLog` tracking for every flag, decision, and device approval.
+- **Optional 3-Digit Proximity Challenge**: Faculty can project a random 3-digit classroom code valid for **60 seconds** alongside the rotating QR.
+- **Configurable False-Positive Threshold**: HoD/Admin can tune `alertThreshold` (10–95) and signal parameters directly in `settings.html` or `fraud-review.html` (`PUT /api/v1/fraud/settings`).
+
 ---
 
 ## Security & Vulnerability Hardening
@@ -95,11 +108,11 @@ smart-attendance-system/
 │   ├── config/                    # env.js, db.js, openapi.js (OpenAPI 3.0.3 spec)
 │   ├── middleware/                # security.js, validate.js, authMiddleware.js, idempotency.js, requestLogger.js, errorHandler.js
 │   ├── services/                  # jobQueue.js (BullMQ/in-process), jobProcessors.js, cronScheduler.js, cacheService.js, eligibilityService.js, notificationService.js
-│   ├── utils/                     # AppError, logger (pino), attendanceMath, predictionEngine, cryptoSecurity, geoUtils, eventBus, csvExporter, auditLogger
-│   ├── models/                    # 25 Mongoose models (User, Student, Campus, JobRun, CronSchedule, IdempotencyRecord, TimetableSlot, EligibilityRule, BackupRecord, etc.)
-│   ├── controllers/               # auth, attendance, attendanceMode, timetable, insights, governance, leave, parent, notification, system, job, student, teacher, subject, analytics, report, audit
+│   ├── utils/                     # AppError, logger (pino), fraudEngine, attendanceMath, predictionEngine, cryptoSecurity, geoUtils, eventBus, csvExporter, auditLogger
+│   ├── models/                    # 27 Mongoose models (User, Student, Campus, FraudAlert, FraudSettings, JobRun, CronSchedule, IdempotencyRecord, QrAttendanceToken, BackupRecord, etc.)
+│   ├── controllers/               # auth, attendance, attendanceMode, fraud, timetable, insights, governance, leave, parent, notification, system, job, student, teacher, subject, analytics, report, audit
 │   ├── routes/                    # apiV1Router.js + modular Express routers mounted under /api/v1 and /api
-│   ├── scripts/seed.js            # Repeatable demo dataset + default cron schedules seeder
+│   ├── scripts/seed.js            # Repeatable demo dataset + default cron schedules & fraud policy seeder
 │   ├── app.js
 │   └── server.js
 ├── tests/
@@ -108,7 +121,8 @@ smart-attendance-system/
 │   ├── security.test.js           # CSP, CORS, NoSQLi, ReDoS, IDOR & CSV injection tests
 │   ├── v3_features.test.js        # QR+GPS, RFID, Biometric, Offline Sync, Signing, Multi-level Leave, AI, Governance, 2FA & SSE tests
 │   ├── foundation.test.js         # API v1 versioning, OpenAPI CSP compliance, health/readiness probes, X-Request-Id, Pino redaction & AppError tests
-│   └── async_jobs_cache.test.js   # Job queue retries/re-run, cron schedules, cache p95 & auto-invalidation, and Idempotency-Key replay tests
+│   ├── async_jobs_cache.test.js   # Job queue retries/re-run, cron schedules, cache p95 & auto-invalidation, and Idempotency-Key replay tests
+│   └── anti_proxy_fraud.test.js   # 5 fraud signals unit tests, rotating HMAC QR, proximity challenge, device binding approvals & E2E 3-student proxy alert tests
 ├── .github/workflows/ci.yml       # GitHub Actions CI (install, lint, test, npm audit --audit-level=high)
 ├── Dockerfile                     # Multi-stage non-root production container
 ├── docker-compose.yml             # App + MongoDB 7 + persistent volumes + healthchecks
@@ -224,7 +238,7 @@ npm audit --audit-level=high
 
 ## Automated Testing & Security Verification
 
-Run all 43 automated unit, API, security, v3.0.0 ecosystem, engineering foundation, and async jobs/cache/idempotency tests:
+Run all 48 automated unit, API, security, v3.0.0 ecosystem, engineering foundation, async jobs/cache/idempotency, and anti-proxy fraud tests:
 ```powershell
 npm test
 ```

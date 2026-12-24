@@ -90,6 +90,7 @@ module.exports = [
         toggleTheme: 'readonly',
         offlineSync: 'readonly',
         realtimeClient: 'readonly',
+        DeviceBinding: 'readonly',
         bindForgotPasswordTrigger: 'readonly',
         promptTwoFactorChallenge: 'readonly'
       }

@@ -6,6 +6,8 @@ const AttendanceRecord = require('../models/AttendanceRecord');
 const LeaveRequest = require('../models/LeaveRequest');
 const UserSession = require('../models/UserSession');
 const AcademicEvent = require('../models/AcademicEvent');
+const FraudSettings = require('../models/FraudSettings');
+const { computeDeviceFingerprintHash } = require('../utils/fraudEngine');
 const {
   calculatePercentage,
   getAttendanceStatus,
@@ -216,6 +218,96 @@ exports.studentLogin = async (req, res, next) => {
         success: false,
         message: 'Invalid USN or password.'
       });
+    }
+
+    // Non-invasive device binding (hashed userAgent + platform + stable client salt)
+    const rawSalt = asCleanString(
+      req.body.deviceSalt || req.headers['x-device-salt'] || '',
+      128
+    );
+    const rawPlatform = asCleanString(
+      req.body.devicePlatform || req.headers['x-device-platform'] || 'web',
+      80
+    );
+    const rawExplicitFp = asCleanString(
+      req.body.deviceFingerprint || req.headers['x-device-fingerprint'] || '',
+      128
+    );
+    const ua = String(req.headers['user-agent'] || '').slice(0, 300);
+
+    let incomingDeviceHash = '';
+    if (rawSalt) {
+      incomingDeviceHash = computeDeviceFingerprintHash({
+        userAgent: ua,
+        platform: rawPlatform,
+        clientSalt: rawSalt
+      });
+    } else if (rawExplicitFp) {
+      incomingDeviceHash = sha256Hex(rawExplicitFp);
+    }
+
+    if (incomingDeviceHash && env.ENABLE_DEVICE_BINDING) {
+      const policy =
+        (student.campusId && (await FraudSettings.findOne({ campusId: student.campusId }).lean())) ||
+        (await FraudSettings.findOne({ campusId: null }).lean());
+      const enforceBinding = policy ? policy.enforceDeviceBinding !== false : true;
+
+      if (enforceBinding) {
+        if (!student.boundDevice || !student.boundDevice.fingerprintHash) {
+          // First login binds this student to their primary device
+          student.boundDevice = {
+            fingerprintHash: incomingDeviceHash,
+            platform: rawPlatform,
+            userAgentSummary: ua.slice(0, 120),
+            boundAt: new Date(),
+            approvedBy: null
+          };
+          student.pendingDeviceApproval = {
+            fingerprintHash: '',
+            platform: '',
+            userAgentSummary: '',
+            requestedAt: null,
+            status: 'none'
+          };
+          await student.save();
+
+          await recordAudit({
+            req,
+            actor: { _id: student._id, role: 'student', name: student.name, usn: student.usn },
+            action: 'STUDENT_DEVICE_BOUND',
+            targetType: 'Student',
+            targetId: student._id,
+            details: `Bound primary device (${rawPlatform}, hash:${incomingDeviceHash.slice(0, 10)}) for ${student.usn}`
+          });
+        } else if (student.boundDevice.fingerprintHash !== incomingDeviceHash) {
+          // Different device detected — queue for faculty / HoD approval
+          student.pendingDeviceApproval = {
+            fingerprintHash: incomingDeviceHash,
+            platform: rawPlatform,
+            userAgentSummary: ua.slice(0, 120),
+            requestedAt: new Date(),
+            status: 'pending'
+          };
+          await student.save();
+
+          await recordAudit({
+            req,
+            actor: { _id: student._id, role: 'student', name: student.name, usn: student.usn },
+            action: 'STUDENT_NEW_DEVICE_BLOCKED',
+            targetType: 'Student',
+            targetId: student._id,
+            details: `Blocked login from unbound device (${rawPlatform}, hash:${incomingDeviceHash.slice(0, 10)}) for ${student.usn}; awaiting faculty/HoD approval`
+          });
+
+          return res.status(403).json({
+            success: false,
+            code: 'DEVICE_APPROVAL_REQUIRED',
+            requiresDeviceApproval: true,
+            message:
+              'New device detected. Faculty or HoD approval is required before signing in from this device.'
+          });
+        }
+      }
     }
 
     if (student.twoFactorEnabled) {

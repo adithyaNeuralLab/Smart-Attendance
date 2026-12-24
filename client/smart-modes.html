@@ -52,16 +52,33 @@
                 <div class="form-group"><label for="qrRadiusMeters">Geofence Radius (m)</label><input type="number" id="qrRadiusMeters" class="form-control" value="500" min="20" max="10000"></div>
               </div>
               <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-                <div class="form-group"><label for="qrLat">Campus Lat</label><input type="number" step="any" id="qrLat" class="form-control" value="13.0306"></div>
-                <div class="form-group"><label for="qrLng">Campus Lng</label><input type="number" step="any" id="qrLng" class="form-control" value="77.5649"></div>
+                <div class="form-group"><label for="qrLat">Campus / Faculty Lat</label><input type="number" step="any" id="qrLat" class="form-control" value="13.0306"></div>
+                <div class="form-group"><label for="qrLng">Campus / Faculty Lng</label><input type="number" step="any" id="qrLng" class="form-control" value="77.5649"></div>
               </div>
-              <label style="display:flex; align-items:center; gap:8px; font-size:13px;"><input type="checkbox" id="qrRequireGeo" checked> Enforce GPS Geofencing</label>
-              <button type="submit" class="btn btn-primary"><i class="fas fa-qrcode" aria-hidden="true"></i> Generate Dynamic QR Session</button>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; align-items:center;">
+                <label style="display:flex; align-items:center; gap:8px; font-size:13px;"><input type="checkbox" id="qrRotatingEnabled" checked> Rotating HMAC QR</label>
+                <div class="form-group"><label for="qrRotationSec">Rotate Every (15-30s)</label><input type="number" id="qrRotationSec" class="form-control" value="20" min="15" max="30"></div>
+              </div>
+              <div style="display:flex; flex-wrap:wrap; gap:14px;">
+                <label style="display:flex; align-items:center; gap:8px; font-size:13px;"><input type="checkbox" id="qrRequireGeo" checked> Enforce GPS Geofencing</label>
+                <label style="display:flex; align-items:center; gap:8px; font-size:13px;"><input type="checkbox" id="qrRequireProximity"> 3-Digit Proximity Challenge (60s)</label>
+              </div>
+              <button type="submit" class="btn btn-primary"><i class="fas fa-qrcode" aria-hidden="true"></i> Generate Anti-Proxy QR Session</button>
             </form>
             <div id="qrPreviewBox" style="display:none; margin-top:16px; text-align:center; padding:14px; background:var(--surface-subtle); border-radius:10px;">
-              <img id="qrCodeImage" alt="Attendance QR Code" style="width:180px; height:180px; border-radius:8px; background:#fff; padding:6px;">
-              <div style="margin-top:8px; font-family:monospace; font-weight:700;" id="qrTokenText"></div>
+              <img id="qrCodeImage" alt="Attendance QR Code" style="width:190px; height:190px; border-radius:8px; background:#fff; padding:6px;">
+              <div id="qrProximityBox" style="display:none; margin-top:10px; padding:10px; border-radius:8px; background:var(--primary-500); color:#fff;">
+                <div style="font-size:11px; text-transform:uppercase; letter-spacing:1px;">Classroom Proximity Code</div>
+                <div id="qrProximityCodeText" style="font-size:32px; font-weight:800; letter-spacing:8px; font-family:monospace;">---</div>
+                <small id="qrProximityCountdown">Valid for 60s</small>
+              </div>
+              <div style="margin-top:8px; font-family:monospace; font-size:11px; font-weight:700; word-break:break-all;" id="qrTokenText"></div>
+              <div id="qrRotationCountdown" style="margin-top:6px; font-size:13px; font-weight:600; color:var(--primary-500);"></div>
               <small id="qrExpiryText" style="color:var(--text-muted);"></small>
+              <div style="margin-top:10px; display:flex; justify-content:center; gap:8px;">
+                <button type="button" id="manualRotateQrBtn" class="btn btn-secondary btn-sm">Rotate Now</button>
+                <button type="button" id="stopRotateQrBtn" class="btn btn-danger btn-sm">Stop Auto-Rotate</button>
+              </div>
             </div>
           </section>
 

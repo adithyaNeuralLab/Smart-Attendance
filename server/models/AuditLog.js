@@ -8,7 +8,7 @@ const auditLogSchema = new mongoose.Schema(
     },
     actorRole: {
       type: String,
-      enum: ['admin', 'teacher', 'student', 'system'],
+      enum: ['admin', 'hod', 'coordinator', 'teacher', 'staff', 'student', 'parent', 'system'],
       default: 'system'
     },
     actorName: {

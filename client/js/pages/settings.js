@@ -63,6 +63,12 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('prefWhatsapp').checked = Boolean(user.notificationPrefs.whatsapp);
       document.getElementById('prefInApp').checked = user.notificationPrefs.inApp !== false;
     }
+    if (user.role === 'admin' || user.role === 'hod') {
+      const fraudCard = document.getElementById('fraudSettingsCard');
+      if (fraudCard) fraudCard.style.display = 'block';
+      loadFraudThresholdSettings();
+      document.getElementById('settingsFraudForm')?.addEventListener('submit', handleSaveFraudThresholdSettings);
+    }
   }
   loadActiveSessions();
 });
@@ -176,5 +182,41 @@ async function loadActiveSessions() {
       .join('');
   } catch (err) {
     tbody.innerHTML = `<tr><td colspan="4">${escapeHTML(err.message)}</td></tr>`;
+  }
+}
+
+async function loadFraudThresholdSettings() {
+  try {
+    const res = await apiFetch('/fraud/settings');
+    const s = res.data || {};
+    const th = document.getElementById('setFraudThreshold');
+    const fd = document.getElementById('setFacultyDistance');
+    const qr = document.getElementById('setQrRotation');
+    const db = document.getElementById('setEnforceDevice');
+    const px = document.getElementById('setProxDefault');
+    if (th) th.value = s.alertThreshold ?? 40;
+    if (fd) fd.value = s.maxFacultyDistanceMeters ?? 100;
+    if (qr) qr.value = s.defaultRotationIntervalSeconds ?? 20;
+    if (db) db.checked = s.enforceDeviceBinding !== false;
+    if (px) px.checked = Boolean(s.requireProximityChallengeByDefault);
+  } catch (err) {}
+}
+
+async function handleSaveFraudThresholdSettings(e) {
+  e.preventDefault();
+  try {
+    await apiFetch('/fraud/settings', {
+      method: 'PUT',
+      body: {
+        alertThreshold: Number(document.getElementById('setFraudThreshold').value),
+        maxFacultyDistanceMeters: Number(document.getElementById('setFacultyDistance').value),
+        defaultRotationIntervalSeconds: Number(document.getElementById('setQrRotation').value),
+        enforceDeviceBinding: document.getElementById('setEnforceDevice').checked,
+        requireProximityChallengeByDefault: document.getElementById('setProxDefault').checked
+      }
+    });
+    showToast('Threshold Saved', 'Anti-proxy fraud detection threshold updated.', 'success');
+  } catch (err) {
+    showToast('Save Failed', err.message, 'error');
   }
 }

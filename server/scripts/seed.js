@@ -26,6 +26,8 @@ const NotificationLog = require('../models/NotificationLog');
 const JobRun = require('../models/JobRun');
 const CronSchedule = require('../models/CronSchedule');
 const IdempotencyRecord = require('../models/IdempotencyRecord');
+const FraudAlert = require('../models/FraudAlert');
+const FraudSettings = require('../models/FraudSettings');
 const { DEFAULT_SCHEDULES } = require('../services/cronScheduler');
 
 const seedData = async (shouldDisconnect = true) => {
@@ -58,7 +60,9 @@ const seedData = async (shouldDisconnect = true) => {
       NotificationLog.deleteMany({}),
       JobRun.deleteMany({}),
       CronSchedule.deleteMany({}),
-      IdempotencyRecord.deleteMany({})
+      IdempotencyRecord.deleteMany({}),
+      FraudAlert.deleteMany({}),
+      FraudSettings.deleteMany({})
     ]);
 
     // 0. Create Main Campus & Default Eligibility Rule
@@ -499,6 +503,19 @@ const seedData = async (shouldDisconnect = true) => {
       triggeredBy: adminUser._id,
       triggeredByName: adminUser.name,
       campusId: mainCampus._id
+    });
+
+    await FraudSettings.create({
+      campusId: mainCampus._id,
+      alertThreshold: 40,
+      highSeverityThreshold: 70,
+      maxFacultyDistanceMeters: 100,
+      ipClusterWindowSeconds: 5,
+      maxTravelSpeedKmh: 120,
+      defaultRotationIntervalSeconds: 20,
+      requireProximityChallengeByDefault: false,
+      enforceDeviceBinding: true,
+      updatedBy: adminUser._id
     });
 
     await AuditLog.create({

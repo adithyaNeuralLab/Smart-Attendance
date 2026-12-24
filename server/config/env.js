@@ -65,5 +65,11 @@ module.exports = {
   CACHE_ENABLED: parseBoolean(process.env.CACHE_ENABLED, true),
   CACHE_DEFAULT_TTL_SEC: Math.max(1, Number(process.env.CACHE_DEFAULT_TTL_SEC) || 60),
   CACHE_MAX_ENTRIES: Math.max(50, Number(process.env.CACHE_MAX_ENTRIES) || 500),
-  IDEMPOTENCY_TTL_HOURS: Math.max(1, Number(process.env.IDEMPOTENCY_TTL_HOURS) || 24)
+  IDEMPOTENCY_TTL_HOURS: Math.max(1, Number(process.env.IDEMPOTENCY_TTL_HOURS) || 24),
+
+  // Anti-Proxy Attendance & Fraud Detection
+  FRAUD_ALERT_THRESHOLD: Math.min(95, Math.max(10, Number(process.env.FRAUD_ALERT_THRESHOLD) || 40)),
+  FRAUD_QR_ROTATION_SECONDS: Math.min(30, Math.max(15, Number(process.env.FRAUD_QR_ROTATION_SECONDS) || 20)),
+  FRAUD_PROXIMITY_CODE_TTL_SECONDS: Math.min(180, Math.max(15, Number(process.env.FRAUD_PROXIMITY_CODE_TTL_SECONDS) || 60)),
+  ENABLE_DEVICE_BINDING: parseBoolean(process.env.ENABLE_DEVICE_BINDING, true)
 };

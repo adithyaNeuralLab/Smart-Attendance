@@ -66,10 +66,15 @@ document.addEventListener('DOMContentLoaded', () => {
       alertBox.style.display = 'none';
 
       try {
+        const deviceInfo =
+          window.DeviceBinding && typeof window.DeviceBinding.getDeviceBindingPayload === 'function'
+            ? window.DeviceBinding.getDeviceBindingPayload()
+            : {};
+
         const res = await fetch('/api/auth/student-login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ usn, password })
+          body: JSON.stringify({ usn, password, ...deviceInfo })
         });
         const data = await res.json();
 

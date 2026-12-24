@@ -51,7 +51,16 @@ const corsMiddleware = cors({
     return callback(new Error('CORS policy: Origin not allowed'), false);
   },
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id', 'Idempotency-Key', 'X-Idempotency-Key'],
+  allowedHeaders: [
+    'Content-Type',
+    'Authorization',
+    'X-Request-Id',
+    'Idempotency-Key',
+    'X-Idempotency-Key',
+    'X-Device-Salt',
+    'X-Device-Platform',
+    'X-Device-Fingerprint'
+  ],
   exposedHeaders: ['X-Request-Id', 'Deprecation', 'Sunset', 'Link', 'X-Cache', 'X-Idempotent-Replay', 'Idempotency-Key'],
   credentials: true
 });

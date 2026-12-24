@@ -1,5 +1,8 @@
 // Smart Attendance Modes (QR + GPS, RFID, Biometric Queue, Corrections & Register Signing)
 
+let activeQrState = null;
+let qrCountdownTimer = null;
+
 document.addEventListener('DOMContentLoaded', async () => {
   await loadSubjectsIntoSelects();
   loadBiometricQueue();
@@ -7,6 +10,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   loadSigningSessions();
 
   document.getElementById('qrGenForm')?.addEventListener('submit', handleGenerateQr);
+  document.getElementById('manualRotateQrBtn')?.addEventListener('click', () => rotateActiveQr(true));
+  document.getElementById('stopRotateQrBtn')?.addEventListener('click', stopQrRotation);
   document.getElementById('rfidTapForm')?.addEventListener('submit', handleRfidTap);
 
   document.getElementById('biometricQueueBody')?.addEventListener('click', (e) => {
@@ -41,26 +46,130 @@ async function loadSubjectsIntoSelects() {
   } catch (err) {}
 }
 
+function stopQrRotation() {
+  if (qrCountdownTimer) {
+    clearInterval(qrCountdownTimer);
+    qrCountdownTimer = null;
+  }
+  const el = document.getElementById('qrRotationCountdown');
+  if (el && activeQrState?.rotatingEnabled) {
+    el.textContent = 'Auto-rotation paused';
+  }
+}
+
+function renderActiveQr(d) {
+  document.getElementById('qrPreviewBox').style.display = 'block';
+  document.getElementById('qrCodeImage').src = d.qrDataUrl;
+  document.getElementById('qrTokenText').textContent = d.qrPayload || d.tokenId;
+  if (d.expiresAt) {
+    document.getElementById('qrExpiryText').textContent = `Session valid until ${formatDateTime(d.expiresAt)} | Radius: ${d.geofence?.radiusMeters ?? activeQrState?.radiusMeters ?? 500}m`;
+  }
+
+  const proxBox = document.getElementById('qrProximityBox');
+  if (proxBox) {
+    if (d.proximityChallengeEnabled && d.proximityCode) {
+      proxBox.style.display = 'block';
+      document.getElementById('qrProximityCodeText').textContent = d.proximityCode;
+    } else {
+      proxBox.style.display = 'none';
+    }
+  }
+}
+
+async function rotateActiveQr(refreshProximityCode = false) {
+  if (!activeQrState || !activeQrState.tokenId) return;
+  try {
+    const res = await apiFetch(`/attendance-modes/qr/${encodeURIComponent(activeQrState.tokenId)}/rotate`, {
+      method: 'POST',
+      body: { refreshProximityCode }
+    });
+    const d = res.data;
+    activeQrState.nonceExpiresAt = d.nonceExpiresAt ? new Date(d.nonceExpiresAt).getTime() : null;
+    activeQrState.proximityCodeExpiresAt = d.proximityCodeExpiresAt
+      ? new Date(d.proximityCodeExpiresAt).getTime()
+      : activeQrState.proximityCodeExpiresAt;
+    renderActiveQr(d);
+  } catch (err) {
+    stopQrRotation();
+    showToast('QR Rotation Stopped', err.message, 'warning');
+  }
+}
+
+function startQrCountdownLoop() {
+  stopQrRotation();
+  if (!activeQrState?.rotatingEnabled) return;
+
+  let rotatingInFlight = false;
+  qrCountdownTimer = setInterval(async () => {
+    if (!activeQrState) return stopQrRotation();
+    const now = Date.now();
+    if (activeQrState.sessionExpiresAt && now >= activeQrState.sessionExpiresAt) {
+      stopQrRotation();
+      return;
+    }
+
+    if (activeQrState.nonceExpiresAt) {
+      const remSec = Math.max(0, Math.ceil((activeQrState.nonceExpiresAt - now) / 1000));
+      const cdEl = document.getElementById('qrRotationCountdown');
+      if (cdEl) cdEl.textContent = `QR refreshes in ${remSec}s (screenshots expire automatically)`;
+
+      if (remSec <= 1 && !rotatingInFlight) {
+        rotatingInFlight = true;
+        await rotateActiveQr(false);
+        rotatingInFlight = false;
+      }
+    }
+
+    if (activeQrState.proximityCodeExpiresAt) {
+      const proxRem = Math.max(0, Math.ceil((activeQrState.proximityCodeExpiresAt - now) / 1000));
+      const pEl = document.getElementById('qrProximityCountdown');
+      if (pEl) pEl.textContent = `Code valid for ${proxRem}s`;
+    }
+  }, 1000);
+}
+
 async function handleGenerateQr(e) {
   e.preventDefault();
   try {
+    const rotatingEnabled = Boolean(document.getElementById('qrRotatingEnabled')?.checked);
+    const rotationIntervalSeconds = Number(document.getElementById('qrRotationSec')?.value) || 20;
+    const proximityChallengeEnabled = Boolean(document.getElementById('qrRequireProximity')?.checked);
+    const lat = Number(document.getElementById('qrLat').value);
+    const lng = Number(document.getElementById('qrLng').value);
+
     const res = await apiFetch('/attendance-modes/qr/generate', {
       method: 'POST',
       body: {
         subjectId: document.getElementById('qrSubjectSelect').value,
         expiresInMinutes: Number(document.getElementById('qrExpiryMins').value),
         radiusMeters: Number(document.getElementById('qrRadiusMeters').value),
-        lat: Number(document.getElementById('qrLat').value),
-        lng: Number(document.getElementById('qrLng').value),
-        requireGeofence: document.getElementById('qrRequireGeo').checked
+        lat,
+        lng,
+        facultyLat: lat,
+        facultyLng: lng,
+        requireGeofence: document.getElementById('qrRequireGeo').checked,
+        rotatingEnabled,
+        rotationIntervalSeconds,
+        proximityChallengeEnabled
       }
     });
     const d = res.data;
-    document.getElementById('qrPreviewBox').style.display = 'block';
-    document.getElementById('qrCodeImage').src = d.qrDataUrl;
-    document.getElementById('qrTokenText').textContent = d.tokenId;
-    document.getElementById('qrExpiryText').textContent = `Valid until ${formatDateTime(d.expiresAt)} | Radius: ${d.geofence?.radiusMeters}m`;
-    showToast('QR Code Generated', `Dynamic QR active for ${d.subjectCode}`, 'success');
+    activeQrState = {
+      tokenId: d.tokenId,
+      rotatingEnabled: Boolean(d.rotatingEnabled),
+      radiusMeters: d.geofence?.radiusMeters,
+      sessionExpiresAt: new Date(d.expiresAt).getTime(),
+      nonceExpiresAt: d.nonceExpiresAt ? new Date(d.nonceExpiresAt).getTime() : null,
+      proximityCodeExpiresAt: d.proximityCodeExpiresAt ? new Date(d.proximityCodeExpiresAt).getTime() : null
+    };
+    renderActiveQr(d);
+    if (d.rotatingEnabled) {
+      startQrCountdownLoop();
+    } else {
+      const cdEl = document.getElementById('qrRotationCountdown');
+      if (cdEl) cdEl.textContent = '';
+    }
+    showToast('QR Code Generated', `Anti-proxy QR active for ${d.subjectCode}`, 'success');
   } catch (err) {
     showToast('QR Error', err.message, 'error');
   }

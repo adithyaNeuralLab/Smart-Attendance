@@ -89,7 +89,13 @@ const studentSchema = new mongoose.Schema(
     biometricConsent: {
       consented: { type: Boolean, default: false },
       consentedAt: { type: Date, default: null },
+      revokedAt: { type: Date, default: null },
       method: { type: String, enum: ['None', 'Face', 'WebAuthn'], default: 'None' },
+      enrolled: { type: Boolean, default: false },
+      enrolledAt: { type: Date, default: null },
+      frameCount: { type: Number, default: 0 },
+      accessibilityExempt: { type: Boolean, default: false },
+      accessibilityReason: { type: String, default: '' },
       faceDescriptorHash: { type: String, default: '' }
     },
     // Security: Account Lockout, 2FA / OTP & Password Reset

@@ -28,6 +28,8 @@ const CronSchedule = require('../models/CronSchedule');
 const IdempotencyRecord = require('../models/IdempotencyRecord');
 const FraudAlert = require('../models/FraudAlert');
 const FraudSettings = require('../models/FraudSettings');
+const FaceEmbedding = require('../models/FaceEmbedding');
+const LivenessChallenge = require('../models/LivenessChallenge');
 const { DEFAULT_SCHEDULES } = require('../services/cronScheduler');
 
 const seedData = async (shouldDisconnect = true) => {
@@ -62,7 +64,9 @@ const seedData = async (shouldDisconnect = true) => {
       CronSchedule.deleteMany({}),
       IdempotencyRecord.deleteMany({}),
       FraudAlert.deleteMany({}),
-      FraudSettings.deleteMany({})
+      FraudSettings.deleteMany({}),
+      FaceEmbedding.deleteMany({}),
+      LivenessChallenge.deleteMany({})
     ]);
 
     // 0. Create Main Campus & Default Eligibility Rule
@@ -72,7 +76,14 @@ const seedData = async (shouldDisconnect = true) => {
       address: 'University Academic Campus, Bengaluru',
       academicYear: '2026-2027',
       defaultEligibilityThreshold: 75,
-      geofence: { lat: 13.0306, lng: 77.5649, radiusMeters: 500 }
+      geofence: { lat: 13.0306, lng: 77.5649, radiusMeters: 500 },
+      faceMatchConfig: {
+        matchThreshold: 80,
+        reviewThreshold: 60,
+        maxRetryAttempts: 3,
+        minLightingScore: 30,
+        requireLiveness: true
+      }
     });
 
     await EligibilityRule.create({

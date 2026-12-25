@@ -10,6 +10,7 @@ const Student = require('../models/Student');
 const Campus = require('../models/Campus');
 const FraudAlert = require('../models/FraudAlert');
 const FraudSettings = require('../models/FraudSettings');
+const FaceEmbedding = require('../models/FaceEmbedding');
 const { isValidObjectId, asCleanString, VALID_ATTENDANCE_STATUSES } = require('../middleware/validate');
 const { haversineMeters, validateGeofence } = require('../utils/geoUtils');
 const {
@@ -742,17 +743,23 @@ exports.updateBiometricConsent = async (req, res, next) => {
     const method = consented ? asCleanString(req.body.method, 20) || 'Face' : 'None';
     const descriptorSample = asCleanString(req.body.descriptorSample || 'consent-template', 200);
 
+    if (!consented) {
+      await FaceEmbedding.deleteOne({ studentId: req.user.id });
+    }
+
     const student = await Student.findByIdAndUpdate(
       req.user.id,
       {
-        biometricConsent: {
-          consented,
-          consentedAt: consented ? new Date() : null,
-          method: ['Face', 'WebAuthn', 'None'].includes(method) ? method : 'Face',
-          faceDescriptorHash: consented ? sha256Hex(descriptorSample) : ''
+        $set: {
+          'biometricConsent.consented': consented,
+          'biometricConsent.consentedAt': consented ? new Date() : null,
+          'biometricConsent.revokedAt': consented ? null : new Date(),
+          'biometricConsent.method': ['Face', 'WebAuthn', 'None'].includes(method) ? method : 'Face',
+          'biometricConsent.enrolled': consented ? undefined : false,
+          'biometricConsent.faceDescriptorHash': consented ? sha256Hex(descriptorSample) : ''
         }
       },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     res.status(200).json({

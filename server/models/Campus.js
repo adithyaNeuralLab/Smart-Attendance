@@ -16,6 +16,13 @@ const campusSchema = new mongoose.Schema(
       lng: { type: Number, default: 77.5649 },
       radiusMeters: { type: Number, default: 500, min: 20, max: 10000 }
     },
+    faceMatchConfig: {
+      matchThreshold: { type: Number, default: 80, min: 50, max: 98 },
+      reviewThreshold: { type: Number, default: 60, min: 30, max: 95 },
+      maxRetryAttempts: { type: Number, default: 3, min: 1, max: 10 },
+      minLightingScore: { type: Number, default: 30, min: 0, max: 100 },
+      requireLiveness: { type: Boolean, default: true }
+    },
     active: { type: Boolean, default: true }
   },
   { timestamps: true }

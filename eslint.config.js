@@ -91,6 +91,7 @@ module.exports = [
         offlineSync: 'readonly',
         realtimeClient: 'readonly',
         DeviceBinding: 'readonly',
+        OnDeviceFaceEngine: 'readonly',
         bindForgotPasswordTrigger: 'readonly',
         promptTwoFactorChallenge: 'readonly'
       }

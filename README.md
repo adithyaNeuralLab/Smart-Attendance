@@ -80,6 +80,14 @@ flowchart LR
 - **Optional 3-Digit Proximity Challenge**: Faculty can project a random 3-digit classroom code valid for **60 seconds** alongside the rotating QR.
 - **Configurable False-Positive Threshold**: HoD/Admin can tune `alertThreshold` (10–95) and signal parameters directly in `settings.html` or `fraud-review.html` (`PUT /api/v1/fraud/settings`).
 
+### 10. Privacy-Preserving On-Device Face Biometrics, Liveness & Kiosk Mode (`face-kiosk.html`, `privacy.html`)
+- **Zero Raw Images on Server or Disk**: Powered by client-side `@vladmandic/face-api` (`https://cdn.jsdelivr.net`, strict CSP compliant). All 128-D face embeddings and landmark liveness metrics are computed strictly in browser memory; the backend explicitly rejects any payload containing raw images (`400 RAW_IMAGE_FORBIDDEN`).
+- **Consent-Gated 3–5 Frame Enrollment (`AES-256-GCM`)**: Students opt in, capture 3–5 frames with lighting/sharpness quality verification, and only the averaged 128-D float embedding is stored encrypted via **AES-256-GCM with a unique per-student random salt** (`FaceEmbedding`). Revoking consent immediately deletes the encrypted embedding.
+- **Single-Use Expiring Liveness Challenges**: Random server-issued challenges (`blink`, `turn_left`, `turn_right`, `smile`) with 90-second TTL and atomic single-use consumption (`LivenessChallenge`) defeat photo and video replay attacks.
+- **Per-Campus Thresholds & Faculty Queue Routing**: Configurable `matchThreshold` (auto-verified Present) and `reviewThreshold` (low confidence auto-routed to Faculty Verification Queue), plus lighting minimum and retry limits with automatic QR/RFID fallback.
+- **Classroom Face Kiosk Mode (`face-kiosk.html`)**: Offline-capable tablet walk-up interface with 1:1 or 1:N enrolled section matching, auto-reset after each scan, and automatic offline sync upon reconnect.
+- **Student Privacy Dashboard & Accessibility Alternative (`privacy.html`)**: Full transparency report showing exact data held (`Raw Images Stored: 0`, encryption format, dimensions, check-in log), one-click consent revocation/deletion, and camera-free accessibility exemption for QR/RFID roll-call.
+
 ---
 
 ## Security & Vulnerability Hardening
@@ -108,9 +116,9 @@ smart-attendance-system/
 │   ├── config/                    # env.js, db.js, openapi.js (OpenAPI 3.0.3 spec)
 │   ├── middleware/                # security.js, validate.js, authMiddleware.js, idempotency.js, requestLogger.js, errorHandler.js
 │   ├── services/                  # jobQueue.js (BullMQ/in-process), jobProcessors.js, cronScheduler.js, cacheService.js, eligibilityService.js, notificationService.js
-│   ├── utils/                     # AppError, logger (pino), fraudEngine, attendanceMath, predictionEngine, cryptoSecurity, geoUtils, eventBus, csvExporter, auditLogger
-│   ├── models/                    # 27 Mongoose models (User, Student, Campus, FraudAlert, FraudSettings, JobRun, CronSchedule, IdempotencyRecord, QrAttendanceToken, BackupRecord, etc.)
-│   ├── controllers/               # auth, attendance, attendanceMode, fraud, timetable, insights, governance, leave, parent, notification, system, job, student, teacher, subject, analytics, report, audit
+│   ├── utils/                     # AppError, logger (pino), fraudEngine, faceEmbedding, attendanceMath, predictionEngine, cryptoSecurity, geoUtils, eventBus, csvExporter, auditLogger
+│   ├── models/                    # 29 Mongoose models (User, Student, Campus, FaceEmbedding, LivenessChallenge, FraudAlert, FraudSettings, JobRun, CronSchedule, IdempotencyRecord, QrAttendanceToken, BackupRecord, etc.)
+│   ├── controllers/               # auth, attendance, attendanceMode, biometric, fraud, timetable, insights, governance, leave, parent, notification, system, job, student, teacher, subject, analytics, report, audit
 │   ├── routes/                    # apiV1Router.js + modular Express routers mounted under /api/v1 and /api
 │   ├── scripts/seed.js            # Repeatable demo dataset + default cron schedules & fraud policy seeder
 │   ├── app.js
@@ -122,7 +130,8 @@ smart-attendance-system/
 │   ├── v3_features.test.js        # QR+GPS, RFID, Biometric, Offline Sync, Signing, Multi-level Leave, AI, Governance, 2FA & SSE tests
 │   ├── foundation.test.js         # API v1 versioning, OpenAPI CSP compliance, health/readiness probes, X-Request-Id, Pino redaction & AppError tests
 │   ├── async_jobs_cache.test.js   # Job queue retries/re-run, cron schedules, cache p95 & auto-invalidation, and Idempotency-Key replay tests
-│   └── anti_proxy_fraud.test.js   # 5 fraud signals unit tests, rotating HMAC QR, proximity challenge, device binding approvals & E2E 3-student proxy alert tests
+│   ├── anti_proxy_fraud.test.js   # 5 fraud signals unit tests, rotating HMAC QR, proximity challenge, device binding approvals & E2E 3-student proxy alert tests
+│   └── biometric_face.test.js     # Zero-raw-image guard, per-student AES-256-GCM embeddings, consent/revocation deletion, single-use expiring liveness, Kiosk 1:N + offline sync tests
 ├── .github/workflows/ci.yml       # GitHub Actions CI (install, lint, test, npm audit --audit-level=high)
 ├── Dockerfile                     # Multi-stage non-root production container
 ├── docker-compose.yml             # App + MongoDB 7 + persistent volumes + healthchecks
@@ -238,7 +247,7 @@ npm audit --audit-level=high
 
 ## Automated Testing & Security Verification
 
-Run all 48 automated unit, API, security, v3.0.0 ecosystem, engineering foundation, async jobs/cache/idempotency, and anti-proxy fraud tests:
+Run all 52 automated unit, API, security, v3.0.0 ecosystem, engineering foundation, async jobs/cache/idempotency, anti-proxy fraud, and on-device biometric tests:
 ```powershell
 npm test
 ```

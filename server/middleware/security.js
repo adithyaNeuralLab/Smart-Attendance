@@ -14,7 +14,7 @@ const securityHeaders = helmet({
       styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com', 'https://cdnjs.cloudflare.com'],
       fontSrc: ["'self'", 'https://fonts.gstatic.com', 'https://cdnjs.cloudflare.com'],
       imgSrc: ["'self'", 'data:', 'blob:'],
-      connectSrc: ["'self'"],
+      connectSrc: ["'self'", 'https://cdn.jsdelivr.net'],
       workerSrc: ["'self'"],
       manifestSrc: ["'self'"],
       objectSrc: ["'none'"],
@@ -29,11 +29,14 @@ const securityHeaders = helmet({
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' }
 });
 
+const CAMERA_ENABLED_PAGES = new Set(['/face-kiosk.html', '/privacy.html', '/student-dashboard.html']);
+
 /**
  * Additional defense-in-depth HTTP headers
  */
 const additionalHeaders = (req, res, next) => {
-  res.setHeader('Permissions-Policy', 'camera=(), geolocation=(self), microphone=()');
+  const cameraPolicy = CAMERA_ENABLED_PAGES.has(req.path) ? 'camera=(self)' : 'camera=()';
+  res.setHeader('Permissions-Policy', `${cameraPolicy}, geolocation=(self), microphone=()`);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   next();
 };

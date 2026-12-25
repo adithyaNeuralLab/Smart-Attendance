@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <script src="js/core/theme-init.js"></script>
+  <title>Student Privacy &amp; Face Biometrics Dashboard | Smart Attendance</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎓</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <div class="main-wrapper" style="margin-left:0;">
+    <header class="top-header">
+      <div class="header-left">
+        <div class="header-title-block">
+          <h2>Privacy &amp; On-Device Face Biometrics Dashboard</h2>
+          <p>Zero raw face photos ever leave your browser — manage explicit consent, encrypted embeddings, and accessibility alternatives</p>
+        </div>
+      </div>
+      <div class="header-right" style="display:flex; gap:10px; align-items:center;">
+        <a href="student-dashboard.html" class="btn btn-secondary btn-sm"><i class="fas fa-arrow-left" aria-hidden="true"></i> Student Dashboard</a>
+        <button type="button" class="logout-btn" id="headerLogoutBtn"><i class="fas fa-sign-out-alt" aria-hidden="true"></i><span>Logout</span></button>
+      </div>
+    </header>
+
+    <main id="main-content" class="page-body" style="max-width:960px; margin:0 auto;">
+      <!-- Privacy Guarantees & Data Held Summary -->
+      <section class="stats-grid" style="margin-bottom:24px;">
+        <div class="stat-card">
+          <div class="stat-label">Raw Face Images Stored</div>
+          <div class="stat-value" id="rawImagesVal">0</div>
+          <div class="stat-sub">Never uploaded or written to disk</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Biometric Consent</div>
+          <div class="stat-value" id="consentStateVal">--</div>
+          <div class="stat-sub" id="consentDateSub">Checking status...</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Encrypted Embedding</div>
+          <div class="stat-value" id="enrolledStateVal">--</div>
+          <div class="stat-sub" id="encryptionInfoSub">AES-256-GCM (per-student salt)</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Campus Match Threshold</div>
+          <div class="stat-value" id="campusThresholdVal">--</div>
+          <div class="stat-sub" id="campusPolicySub">Low confidence auto-routed to faculty</div>
+        </div>
+      </section>
+
+      <!-- Consent & Accessibility Alternative Controls -->
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap:20px; margin-bottom:24px;">
+        <section class="filter-card">
+          <h3 style="font-size:16px; font-weight:700; margin-bottom:8px;"><i class="fas fa-user-lock" style="color:var(--primary-500);" aria-hidden="true"></i> Consent &amp; Immediate Revocation</h3>
+          <p style="font-size:13px; color:var(--text-muted); margin-bottom:14px;">
+            Face check-in is strictly opt-in. Embeddings (128 floating-point numbers) are calculated locally on your device, encrypted with AES-256-GCM using your unique salt, and deleted immediately if you revoke consent.
+          </p>
+          <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+            <button type="button" id="grantConsentBtn" class="btn btn-success btn-sm"><i class="fas fa-check" aria-hidden="true"></i> Grant Consent</button>
+            <button type="button" id="revokeConsentBtn" class="btn btn-danger btn-sm"><i class="fas fa-trash" aria-hidden="true"></i> Revoke &amp; Delete Embedding</button>
+          </div>
+          <div style="border-top:1px solid var(--border-color); padding-top:12px;">
+            <h4 style="font-size:14px; font-weight:700; margin-bottom:6px;"><i class="fas fa-universal-access" style="color:var(--success-color);" aria-hidden="true"></i> Accessibility Alternative</h4>
+            <p style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">
+              Unable to use a camera? Enable Accessibility Exemption to always use QR, RFID Smart Card, or Faculty Roll-Call without camera prompts.
+            </p>
+            <form id="accessibilityForm" style="display:flex; flex-direction:column; gap:8px;">
+              <label style="display:flex; align-items:center; gap:8px; font-size:13px;"><input type="checkbox" id="accessibilityExemptChk"> Opt into Camera-Free Accessibility Alternative (QR / RFID)</label>
+              <input type="text" id="accessibilityReasonInput" class="form-control" placeholder="Optional note (e.g. No front camera / assistive device)" maxlength="200">
+              <div><button type="submit" class="btn btn-secondary btn-sm">Save Accessibility Preference</button></div>
+            </form>
+          </div>
+        </section>
+
+        <!-- On-Device 3-5 Frame Enrollment -->
+        <section class="filter-card">
+          <h3 style="font-size:16px; font-weight:700; margin-bottom:8px;"><i class="fas fa-camera" style="color:var(--success-color);" aria-hidden="true"></i> On-Device Face Enrollment (3-5 Frames)</h3>
+          <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:10px;">
+            Captures 4 quick frames in your browser, verifies lighting quality, computes an averaged 128-D vector, and discards the video frames immediately.
+          </p>
+          <div style="position:relative; background:#0f172a; border-radius:10px; overflow:hidden; margin-bottom:10px; aspect-ratio:4/3; display:flex; align-items:center; justify-content:center;">
+            <video id="enrollVideo" autoplay muted playsinline style="width:100%; height:100%; object-fit:cover; display:none;"></video>
+            <div id="enrollCameraPlaceholder" style="color:#94a3b8; font-size:13px; text-align:center; padding:16px;">
+              <i class="fas fa-video-slash" style="font-size:26px; display:block; margin-bottom:8px;" aria-hidden="true"></i>
+              Camera inactive (click Start Camera after granting consent)
+            </div>
+          </div>
+          <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:8px;">
+            <span id="enrollLightingStatus">Lighting: --</span>
+            <span id="enrollProgressText">Ready</span>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <button type="button" id="startEnrollCamBtn" class="btn btn-secondary btn-sm">Start Camera</button>
+            <button type="button" id="captureEnrollBtn" class="btn btn-primary btn-sm" disabled>Capture 4 Frames &amp; Enroll</button>
+            <button type="button" id="stopEnrollCamBtn" class="btn btn-secondary btn-sm" disabled>Stop Camera</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- Exact Data Held Transparency Table -->
+      <section class="table-card" style="margin-bottom:24px;">
+        <div class="table-card-header">
+          <div class="table-card-title"><i class="fas fa-shield-halved" style="color:var(--primary-500);" aria-hidden="true"></i><span>Transparency Report: Biometric Data Held on Server</span></div>
+        </div>
+        <div class="table-responsive" tabindex="0">
+          <table class="data-table">
+            <thead><tr><th>Attribute</th><th>Current Value</th></tr></thead>
+            <tbody id="dataHeldBody"><tr><td colspan="2" style="text-align:center; padding:18px;">Loading privacy report...</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Recent Biometric Check-Ins -->
+      <section class="table-card">
+        <div class="table-card-header">
+          <div class="table-card-title"><i class="fas fa-clock-rotate-left" style="color:var(--success-color);" aria-hidden="true"></i><span>Recent Biometric Check-In Log</span></div>
+        </div>
+        <div class="table-responsive" tabindex="0">
+          <table class="data-table">
+            <thead><tr><th>Date</th><th>Subject</th><th>Confidence</th><th>Liveness</th><th>Status</th><th>Remarks</th></tr></thead>
+            <tbody id="recentBiometricBody"><tr><td colspan="6" style="text-align:center; padding:18px;">Loading history...</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast-container" class="toast-container" role="region" aria-label="Notifications"></div>
+  <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js" defer></script>
+  <script src="js/core/utils.js"></script>
+  <script src="js/core/theme.js"></script>
+  <script src="js/core/toast.js"></script>
+  <script src="js/core/api.js"></script>
+  <script src="js/core/auth.js"></script>
+  <script src="js/core/face-engine.js"></script>
+  <script src="js/pages/privacy.js"></script>
+</body>
+</html>

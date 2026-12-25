@@ -360,6 +360,43 @@ const OPERATION_OVERRIDES = {
   },
   'PUT /fraud/device-requests/{studentId}/review': {
     summary: 'Approve or reject a student new-device binding request'
+  },
+
+  // On-Device Face Biometrics, Liveness & Privacy
+  'GET /biometric/privacy': {
+    summary:
+      'Student Privacy Dashboard: consent status, encrypted embedding metadata (0 raw images), and check-in history'
+  },
+  'POST /biometric/consent': {
+    summary:
+      'Grant or revoke biometric consent (revocation deletes encrypted embedding immediately) and manage accessibility exemption'
+  },
+  'POST /biometric/enroll': {
+    summary:
+      'Enroll 3-5 browser-computed 128-D face embeddings (stored AES-256-GCM encrypted with per-student salt; rejects raw images)'
+  },
+  'DELETE /biometric/enrollment': {
+    summary: 'Immediately delete stored encrypted face embedding'
+  },
+  'POST /biometric/liveness/challenge': {
+    summary: 'Issue single-use expiring liveness challenge (blink, turn_left, turn_right, smile)'
+  },
+  'POST /biometric/checkin': {
+    summary:
+      'On-device face embedding check-in with liveness verification and auto-verify vs faculty queue routing'
+  },
+  'POST /biometric/kiosk/checkin': {
+    summary:
+      'Classroom Tablet Face Kiosk check-in (1:1 or 1:N enrolled section matching, zero raw images)'
+  },
+  'POST /biometric/kiosk/offline-sync': {
+    summary: 'Sync offline-queued Face Kiosk embeddings upon reconnect'
+  },
+  'GET /biometric/config': {
+    summary: 'Read per-campus face matching thresholds, lighting minimum, and retry limits'
+  },
+  'PUT /biometric/config': {
+    summary: 'Update per-campus face matching thresholds and safeguards (HoD/Admin)'
   }
 };
 
@@ -511,6 +548,11 @@ const buildOpenApiSpec = () => ({
       name: 'Anti-Proxy & Fraud',
       description:
         'Rotating QR nonces, device binding approvals, fraud scoring engine, and review queue'
+    },
+    {
+      name: 'On-Device Biometrics',
+      description:
+        'Consent-gated browser-side face matching, AES-256-GCM embeddings, liveness challenges, Kiosk mode, and Student Privacy Dashboard'
     }
   ],
   components: {

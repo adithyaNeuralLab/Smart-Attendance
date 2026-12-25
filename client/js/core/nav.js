@@ -21,6 +21,7 @@
           { href: 'dashboard.html', icon: 'fa-chart-pie', label: 'Dashboard' },
           { href: 'attendance.html', icon: 'fa-clipboard-check', label: 'Mark Attendance' },
           { href: 'smart-modes.html', icon: 'fa-qrcode', label: 'QR / RFID / Modes' },
+          { href: 'face-kiosk.html', icon: 'fa-tablet-screen-button', label: 'Face Kiosk Mode' },
           { href: 'timetable.html', icon: 'fa-calendar-days', label: 'Timetable & Calendar' },
           { href: 'leaves.html', icon: 'fa-envelope-open-text', label: 'Leave Requests' }
         ]

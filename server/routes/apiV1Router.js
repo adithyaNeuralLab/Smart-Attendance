@@ -20,6 +20,7 @@ const notificationRoutes = require('./notificationRoutes');
 const systemRoutes = require('./systemRoutes');
 const jobRoutes = require('./jobRoutes');
 const fraudRoutes = require('./fraudRoutes');
+const biometricRoutes = require('./biometricRoutes');
 const { registerAllJobProcessors } = require('../services/jobProcessors');
 
 registerAllJobProcessors();
@@ -43,7 +44,8 @@ const ROUTE_MOUNTS = [
   { prefix: '/realtime', router: notificationRoutes, tag: 'Notifications' },
   { prefix: '/system', router: systemRoutes, tag: 'System' },
   { prefix: '/jobs', router: jobRoutes, tag: 'Jobs' },
-  { prefix: '/fraud', router: fraudRoutes, tag: 'Anti-Proxy & Fraud' }
+  { prefix: '/fraud', router: fraudRoutes, tag: 'Anti-Proxy & Fraud' },
+  { prefix: '/biometric', router: biometricRoutes, tag: 'On-Device Biometrics' }
 ];
 
 const createApiRouter = () => {

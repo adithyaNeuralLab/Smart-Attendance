@@ -19,6 +19,7 @@ const { encryptBackupJson, sha256Hex } = require('../utils/cryptoSecurity');
 const { toCsv } = require('../utils/csvExporter');
 const { resolveEligibilityThreshold } = require('./eligibilityService');
 const { deliverNotificationNow } = require('./notificationService');
+const { evaluateAllStudentsBadges } = require('./badgeService');
 const cacheService = require('./cacheService');
 const jobQueue = require('./jobQueue');
 
@@ -30,7 +31,8 @@ const JOB_NAMES = Object.freeze({
   DIGEST_GENERATE: 'digest.generate',
   REPORT_EXPORT: 'report.export',
   BACKUP_CREATE: 'backup.create',
-  AI_RISK_RECALCULATE: 'ai.risk.recalculate'
+  AI_RISK_RECALCULATE: 'ai.risk.recalculate',
+  BADGES_AWARD: 'badges.award'
 });
 
 /**
@@ -435,12 +437,23 @@ async function processAiRiskRecalculate(payload = {}) {
   return summary;
 }
 
+/**
+ * 6. Rule-Based Student Badges & Off-Track Personal Goal Reminder Processor
+ */
+async function processBadgesAward(payload = {}) {
+  return evaluateAllStudentsBadges({
+    campusId: payload.campusId || null,
+    sendReminders: payload.sendReminders !== false
+  });
+}
+
 function registerAllJobProcessors() {
   jobQueue.registerProcessor(JOB_NAMES.NOTIFICATION_DISPATCH, processNotificationDispatch);
   jobQueue.registerProcessor(JOB_NAMES.DIGEST_GENERATE, processDigestGenerate);
   jobQueue.registerProcessor(JOB_NAMES.REPORT_EXPORT, processReportExport);
   jobQueue.registerProcessor(JOB_NAMES.BACKUP_CREATE, processBackupCreate);
   jobQueue.registerProcessor(JOB_NAMES.AI_RISK_RECALCULATE, processAiRiskRecalculate);
+  jobQueue.registerProcessor(JOB_NAMES.BADGES_AWARD, processBadgesAward);
 }
 
 module.exports = {
@@ -452,5 +465,6 @@ module.exports = {
   processDigestGenerate,
   processReportExport,
   processBackupCreate,
-  processAiRiskRecalculate
+  processAiRiskRecalculate,
+  processBadgesAward
 };

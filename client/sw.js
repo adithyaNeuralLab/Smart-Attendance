@@ -1,4 +1,4 @@
-const CACHE_NAME = 'smart-attendance-v3.4-shell';
+const CACHE_NAME = 'smart-attendance-v3.5-shell';
 const SHELL_ASSETS = [
   '/login.html',
   '/student-login.html',
@@ -8,6 +8,7 @@ const SHELL_ASSETS = [
   '/attendance.html',
   '/face-kiosk.html',
   '/privacy.html',
+  '/planner.html',
   '/fraud-review.html',
   '/jobs.html',
   '/css/style.css',
@@ -30,7 +31,8 @@ const SHELL_ASSETS = [
   '/js/core/device-fingerprint.js',
   '/js/core/face-engine.js',
   '/js/pages/face-kiosk.js',
-  '/js/pages/privacy.js'
+  '/js/pages/privacy.js',
+  '/js/pages/planner.js'
 ];
 
 self.addEventListener('install', (event) => {

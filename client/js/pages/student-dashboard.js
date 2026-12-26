@@ -6,6 +6,21 @@ let cachedSubjectsBreakdown = [];
 document.addEventListener('DOMContentLoaded', () => {
   loadStudentDashboard();
   loadMyLeaves();
+  loadStudentEngagementSection();
+
+  document.getElementById('hubLeaderboardOptIn')?.addEventListener('change', async (e) => {
+    try {
+      await apiFetch('/engagement/preferences', {
+        method: 'PUT',
+        body: { leaderboardOptIn: e.target.checked, anonymizedAlias: true }
+      });
+      showToast('Leaderboard Updated', e.target.checked ? 'Joined opt-in anonymized leaderboard.' : 'Opted out of leaderboard.', 'info');
+      loadStudentLeaderboardPreview();
+    } catch (err) {
+      e.target.checked = !e.target.checked;
+      showToast('Error', err.message, 'error');
+    }
+  });
 
   const leaveForm = document.getElementById('studentLeaveForm');
   if (leaveForm) {
@@ -500,4 +515,53 @@ async function handleSubmitCorrection(e) {
   } catch (err) {
     showToast('Error', err.message, 'error');
   }
+}
+
+async function loadStudentEngagementSection() {
+  try {
+    const res = await apiFetch('/engagement/me');
+    const d = res.data;
+    const sumEl = document.getElementById('hubStreakSummary');
+    const metaEl = document.getElementById('hubStreakMeta');
+    const badgesEl = document.getElementById('hubBadgesList');
+    const optInEl = document.getElementById('hubLeaderboardOptIn');
+
+    if (sumEl && d.streaks) {
+      sumEl.textContent = `${d.streaks.currentClassStreak} classes · ${d.streaks.currentDayStreak} days`;
+    }
+    if (metaEl && d.streaks) {
+      metaEl.textContent = `Best: ${d.streaks.bestClassStreak} classes | Freezes used: ${d.streaks.streakFreezesUsed}`;
+    }
+    if (optInEl && d.preferences) {
+      optInEl.checked = Boolean(d.preferences.leaderboardOptIn);
+    }
+    if (badgesEl && Array.isArray(d.badges)) {
+      badgesEl.innerHTML = d.badges
+        .map(
+          (b) =>
+            `<span class="badge ${b.earned ? 'badge-success' : 'badge-neutral'}" title="${escapeHTML(b.description)}">${escapeHTML(b.name)}</span>`
+        )
+        .join('');
+    }
+    loadStudentLeaderboardPreview();
+  } catch (_err) {}
+}
+
+async function loadStudentLeaderboardPreview() {
+  const el = document.getElementById('hubLeaderboardPreview');
+  if (!el) return;
+  try {
+    const res = await apiFetch('/engagement/leaderboard');
+    const items = (res.data || []).slice(0, 3);
+    if (!items.length) {
+      el.textContent = 'Opt in to join top positive-standing peers (anonymized by default).';
+      return;
+    }
+    el.innerHTML = items
+      .map(
+        (r) =>
+          `<div><strong>#${r.rank}</strong> ${escapeHTML(r.displayName)} — <strong>${Number(r.attendancePercentage)}%</strong></div>`
+      )
+      .join('');
+  } catch (_err) {}
 }

@@ -30,7 +30,11 @@ const FraudAlert = require('../models/FraudAlert');
 const FraudSettings = require('../models/FraudSettings');
 const FaceEmbedding = require('../models/FaceEmbedding');
 const LivenessChallenge = require('../models/LivenessChallenge');
+const Badge = require('../models/Badge');
+const StudentBadge = require('../models/StudentBadge');
+const StudentGoal = require('../models/StudentGoal');
 const { DEFAULT_SCHEDULES } = require('../services/cronScheduler');
+const { DEFAULT_BADGE_DEFINITIONS } = require('../utils/engagementMath');
 
 const seedData = async (shouldDisconnect = true) => {
   try {
@@ -66,7 +70,10 @@ const seedData = async (shouldDisconnect = true) => {
       FraudAlert.deleteMany({}),
       FraudSettings.deleteMany({}),
       FaceEmbedding.deleteMany({}),
-      LivenessChallenge.deleteMany({})
+      LivenessChallenge.deleteMany({}),
+      Badge.deleteMany({}),
+      StudentBadge.deleteMany({}),
+      StudentGoal.deleteMany({})
     ]);
 
     // 0. Create Main Campus & Default Eligibility Rule
@@ -477,8 +484,28 @@ const seedData = async (shouldDisconnect = true) => {
         startDate: tomorrowStr,
         endDate: tomorrowStr,
         description: 'Submit supporting medical certificates via Student Portal.'
+      },
+      {
+        campusId: mainCampus._id,
+        title: 'Institutional Academic Holiday',
+        eventType: 'Holiday',
+        startDate: nextWeekStr,
+        endDate: nextWeekStr,
+        description: 'Campus closed — excluded from Recovery Plan working days.'
       }
     ]);
+
+    await Badge.insertMany(DEFAULT_BADGE_DEFINITIONS);
+    await Student.findByIdAndUpdate(studentDocs[0]._id, {
+      $set: {
+        engagementPrefs: {
+          leaderboardOptIn: true,
+          anonymizedAlias: true,
+          displayAlias: 'CampusAce',
+          weeklyRecapNotifications: true
+        }
+      }
+    });
 
     await CounsellingNote.create({
       studentId: studentDocs[17]._id, // Rahul Gupta

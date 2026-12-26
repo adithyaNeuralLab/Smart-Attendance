@@ -128,6 +128,13 @@ const studentSchema = new mongoose.Schema(
       lng: { type: Number, default: null },
       scannedAt: { type: Date, default: null },
       sessionId: { type: mongoose.Schema.Types.ObjectId, ref: 'AttendanceSession', default: null }
+    },
+    // Student Engagement, Opt-In Leaderboard & Weekly Recap Preferences
+    engagementPrefs: {
+      leaderboardOptIn: { type: Boolean, default: false },
+      anonymizedAlias: { type: Boolean, default: true },
+      displayAlias: { type: String, trim: true, maxlength: 40, default: '' },
+      weeklyRecapNotifications: { type: Boolean, default: true }
     }
   },
   {

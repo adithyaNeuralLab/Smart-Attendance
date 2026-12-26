@@ -397,6 +397,38 @@ const OPERATION_OVERRIDES = {
   },
   'PUT /biometric/config': {
     summary: 'Update per-campus face matching thresholds and safeguards (HoD/Admin)'
+  },
+
+  // Student Engagement, Streaks, Badges, Planner & Recovery
+  'GET /engagement/me': {
+    summary:
+      'Get student streaks (with approved-leave freezes), badges, personal goals, and weekly recap'
+  },
+  'PUT /engagement/preferences': {
+    summary:
+      'Update opt-in leaderboard visibility, anonymized alias, and weekly recap notification preferences'
+  },
+  'GET /engagement/leaderboard': {
+    summary:
+      'Opt-in section leaderboard with anonymized alias support and zero low-performer shaming'
+  },
+  'POST /engagement/what-if': {
+    summary:
+      'Simulate planned absences and approved leaves to project percentages, recovery classes, and safe bunks'
+  },
+  'GET /engagement/goals': {
+    summary: 'List personal per-subject attendance target goals and progress'
+  },
+  'PUT /engagement/goals/{subjectId}': {
+    summary: 'Set or update personal target percentage per subject with off-track reminders'
+  },
+  'GET /engagement/recovery-plan': {
+    summary:
+      'Generate recovery plan merging timetable, remaining working days, and holiday calendar'
+  },
+  'GET /engagement/weekly-recap': {
+    summary:
+      'Get zero-PII weekly personal recap metrics (with optional in-app notification dispatch)'
   }
 };
 
@@ -553,6 +585,11 @@ const buildOpenApiSpec = () => ({
       name: 'On-Device Biometrics',
       description:
         'Consent-gated browser-side face matching, AES-256-GCM embeddings, liveness challenges, Kiosk mode, and Student Privacy Dashboard'
+    },
+    {
+      name: 'Student Engagement',
+      description:
+        'Streaks with leave freezes, rule-based badges, opt-in anonymized leaderboards, What-If Planner, personal goals, recovery plans, and weekly recap'
     }
   ],
   components: {

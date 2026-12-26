@@ -47,6 +47,17 @@ const DEFAULT_SCHEDULES = [
     timezone: env.CRON_TIMEZONE,
     enabled: true,
     payload: { retentionDays: 30, runRetentionCleanup: true }
+  },
+  {
+    key: 'weekly_badges_and_goals',
+    name: 'Weekly Student Badges & Goal Reminders',
+    description:
+      'Evaluates attendance badges (Perfect Week, Comeback Kid, 90% Club, Early Bird, Zero Proxy) and sends off-track goal reminders.',
+    jobName: JOB_NAMES.BADGES_AWARD,
+    cronExpression: '0 18 * * 5',
+    timezone: env.CRON_TIMEZONE,
+    enabled: true,
+    payload: { sendReminders: true }
   }
 ];
 

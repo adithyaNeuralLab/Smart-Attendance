@@ -88,6 +88,15 @@ flowchart LR
 - **Classroom Face Kiosk Mode (`face-kiosk.html`)**: Offline-capable tablet walk-up interface with 1:1 or 1:N enrolled section matching, auto-reset after each scan, and automatic offline sync upon reconnect.
 - **Student Privacy Dashboard & Accessibility Alternative (`privacy.html`)**: Full transparency report showing exact data held (`Raw Images Stored: 0`, encryption format, dimensions, check-in log), one-click consent revocation/deletion, and camera-free accessibility exemption for QR/RFID roll-call.
 
+### 11. Student Engagement, What-If Planner, Goals & Recovery Plan (`student-dashboard.html`, `planner.html`)
+- **Streaks & Approved-Leave Freezes**: Tracks consecutive-present classes and days, personal best streaks, and automatic **Streak Freezes** whenever an approved leave occurs.
+- **Rule-Based Badges (`Badge` + `StudentBadge` + `badges.award` job)**: Automatically awards **Perfect Week**, **Comeback Kid**, **90% Club**, **Early Bird**, and **Zero Proxy Flags** with in-app achievement celebrations.
+- **Opt-In Anonymized Leaderboards**: Section leaderboards are strictly opt-in (`leaderboardOptIn: false` by default), default to anonymized aliases (`anonymizedAlias: true`), and highlight only positive-standing peers (`>= 75%`) — zero shaming of low performers.
+- **What-If Planner (`planner.html`)**: Students simulate planned absences and approved leaves per subject to preview projected percentages, safe-bunk margins, and exact recovery targets (`"Attend next X of Y remaining classes"`).
+- **Personal Subject Goals & SVG Progress Rings**: Set custom per-subject target percentages (50–100%) with SVG circular progress rings and encouraging off-track in-app reminders.
+- **Smart Recovery Plan Generator**: Merges weekly `TimetableSlot`s, remaining working days, and `AcademicEvent` holidays into a dated class-by-class attendance checklist.
+- **Shareable Weekly Personal Recap Card (Zero PII)**: Renders a downloadable PNG recap card locally on HTML5 `<canvas>` with **zero PII** (no name, USN, or email) alongside optional weekly in-app notifications.
+
 ---
 
 ## Security & Vulnerability Hardening
@@ -115,12 +124,12 @@ smart-attendance-system/
 ├── server/
 │   ├── config/                    # env.js, db.js, openapi.js (OpenAPI 3.0.3 spec)
 │   ├── middleware/                # security.js, validate.js, authMiddleware.js, idempotency.js, requestLogger.js, errorHandler.js
-│   ├── services/                  # jobQueue.js (BullMQ/in-process), jobProcessors.js, cronScheduler.js, cacheService.js, eligibilityService.js, notificationService.js
-│   ├── utils/                     # AppError, logger (pino), fraudEngine, faceEmbedding, attendanceMath, predictionEngine, cryptoSecurity, geoUtils, eventBus, csvExporter, auditLogger
-│   ├── models/                    # 29 Mongoose models (User, Student, Campus, FaceEmbedding, LivenessChallenge, FraudAlert, FraudSettings, JobRun, CronSchedule, IdempotencyRecord, QrAttendanceToken, BackupRecord, etc.)
-│   ├── controllers/               # auth, attendance, attendanceMode, biometric, fraud, timetable, insights, governance, leave, parent, notification, system, job, student, teacher, subject, analytics, report, audit
+│   ├── services/                  # jobQueue.js (BullMQ/in-process), jobProcessors.js, cronScheduler.js, cacheService.js, badgeService.js, eligibilityService.js, notificationService.js
+│   ├── utils/                     # AppError, logger (pino), fraudEngine, faceEmbedding, engagementMath, attendanceMath, predictionEngine, cryptoSecurity, geoUtils, eventBus, csvExporter, auditLogger
+│   ├── models/                    # 32 Mongoose models (User, Student, Campus, Badge, StudentBadge, StudentGoal, FaceEmbedding, LivenessChallenge, FraudAlert, FraudSettings, JobRun, CronSchedule, IdempotencyRecord, etc.)
+│   ├── controllers/               # auth, attendance, attendanceMode, biometric, fraud, engagement, timetable, insights, governance, leave, parent, notification, system, job, student, teacher, subject, analytics, report, audit
 │   ├── routes/                    # apiV1Router.js + modular Express routers mounted under /api/v1 and /api
-│   ├── scripts/seed.js            # Repeatable demo dataset + default cron schedules & fraud policy seeder
+│   ├── scripts/seed.js            # Repeatable demo dataset + default badges, cron schedules & fraud policy seeder
 │   ├── app.js
 │   └── server.js
 ├── tests/
@@ -131,7 +140,8 @@ smart-attendance-system/
 │   ├── foundation.test.js         # API v1 versioning, OpenAPI CSP compliance, health/readiness probes, X-Request-Id, Pino redaction & AppError tests
 │   ├── async_jobs_cache.test.js   # Job queue retries/re-run, cron schedules, cache p95 & auto-invalidation, and Idempotency-Key replay tests
 │   ├── anti_proxy_fraud.test.js   # 5 fraud signals unit tests, rotating HMAC QR, proximity challenge, device binding approvals & E2E 3-student proxy alert tests
-│   └── biometric_face.test.js     # Zero-raw-image guard, per-student AES-256-GCM embeddings, consent/revocation deletion, single-use expiring liveness, Kiosk 1:N + offline sync tests
+│   ├── biometric_face.test.js     # Zero-raw-image guard, per-student AES-256-GCM embeddings, consent/revocation deletion, single-use expiring liveness, Kiosk 1:N + offline sync tests
+│   └── engagement_planner.test.js # What-If projection math, recovery plan holidays, streaks/freezes, 5 badge rules, opt-in anonymized leaderboard privacy & zero-PII recap tests
 ├── .github/workflows/ci.yml       # GitHub Actions CI (install, lint, test, npm audit --audit-level=high)
 ├── Dockerfile                     # Multi-stage non-root production container
 ├── docker-compose.yml             # App + MongoDB 7 + persistent volumes + healthchecks
@@ -247,7 +257,7 @@ npm audit --audit-level=high
 
 ## Automated Testing & Security Verification
 
-Run all 52 automated unit, API, security, v3.0.0 ecosystem, engineering foundation, async jobs/cache/idempotency, anti-proxy fraud, and on-device biometric tests:
+Run all 56 automated unit, API, security, v3.0.0 ecosystem, engineering foundation, async jobs/cache/idempotency, anti-proxy fraud, on-device biometric, and student engagement/planner tests:
 ```powershell
 npm test
 ```

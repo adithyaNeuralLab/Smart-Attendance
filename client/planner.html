@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <script src="js/core/theme-init.js"></script>
+  <title>What-If Planner, Goals &amp; Recovery Plan | Smart Attendance</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎓</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <div class="main-wrapper" style="margin-left:0;">
+    <header class="top-header">
+      <div class="header-left">
+        <div class="header-title-block">
+          <h2>What-If Planner, Personal Goals &amp; Recovery Plan</h2>
+          <p>Simulate planned absences/leaves, track personal subject goals, merge timetable &amp; holidays into a recovery plan, and share a zero-PII weekly recap</p>
+        </div>
+      </div>
+      <div class="header-right" style="display:flex; gap:10px; align-items:center;">
+        <a href="student-dashboard.html" class="btn btn-secondary btn-sm"><i class="fas fa-arrow-left" aria-hidden="true"></i> Student Dashboard</a>
+        <a href="privacy.html" class="btn btn-secondary btn-sm"><i class="fas fa-user-lock" aria-hidden="true"></i> Privacy</a>
+        <button type="button" class="logout-btn" id="headerLogoutBtn"><i class="fas fa-sign-out-alt" aria-hidden="true"></i><span>Logout</span></button>
+      </div>
+    </header>
+
+    <main id="main-content" class="page-body" style="max-width:1120px; margin:0 auto;">
+      <!-- Streaks & Motivation Strip -->
+      <section class="stats-grid" style="margin-bottom:24px;">
+        <div class="stat-card">
+          <div class="stat-label">Active Class Streak</div>
+          <div class="stat-value" id="plannerClassStreak">0</div>
+          <div class="stat-sub" id="plannerBestStreakSub">Best: 0 classes</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Active Day Streak</div>
+          <div class="stat-value" id="plannerDayStreak">0</div>
+          <div class="stat-sub" id="plannerFreezeSub">0 streak freezes (approved leave)</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Badges Unlocked</div>
+          <div class="stat-value" id="plannerBadgesVal">0 / 5</div>
+          <div class="stat-sub" id="plannerPointsSub">0 engagement points</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Working Days Ahead</div>
+          <div class="stat-value" id="plannerWorkingDaysVal">--</div>
+          <div class="stat-sub" id="plannerHolidaysSub">Excluding Sundays &amp; holidays</div>
+        </div>
+      </section>
+
+      <!-- 1. Interactive What-If Planner -->
+      <section class="table-card" style="margin-bottom:24px;">
+        <div class="table-card-header" style="flex-wrap:wrap; gap:10px;">
+          <div class="table-card-title"><i class="fas fa-calculator" style="color:var(--primary-500);" aria-hidden="true"></i><span>What-If Attendance Simulator</span></div>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <label for="horizonDaysSelect" style="font-size:12px; color:var(--text-muted);">Horizon:</label>
+            <select id="horizonDaysSelect" class="form-control" style="width:auto; padding:4px 10px;">
+              <option value="14">Next 14 Days</option>
+              <option value="28" selected>Next 28 Days</option>
+              <option value="45">Next 45 Days</option>
+            </select>
+            <button type="button" id="runWhatIfBtn" class="btn btn-primary btn-sm"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> Recalculate</button>
+          </div>
+        </div>
+        <div class="table-responsive" tabindex="0">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Subject</th>
+                <th>Current %</th>
+                <th>Planned Absences</th>
+                <th>Planned Approved Leaves</th>
+                <th>Target %</th>
+                <th>Projected %</th>
+                <th>Safe Bunks</th>
+                <th>Recovery Guidance</th>
+              </tr>
+            </thead>
+            <tbody id="whatIfBody">
+              <tr><td colspan="8" style="text-align:center; padding:18px;">Loading What-If Planner...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 2. Personal Subject Goals with SVG Progress Rings -->
+      <section class="filter-card" style="margin-bottom:24px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;">
+          <div>
+            <h3 style="font-size:16px; font-weight:700; margin-bottom:2px;"><i class="fas fa-bullseye" style="color:var(--success-color);" aria-hidden="true"></i> Personal Subject Goals &amp; Progress Rings</h3>
+            <p style="font-size:12.5px; color:var(--text-muted); margin:0;">Set your own target percentage per subject and receive encouraging in-app reminders if you dip off-track.</p>
+          </div>
+        </div>
+        <div id="goalsRingsGrid" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:16px;">
+          <div style="color:var(--text-muted); font-size:13px;">Loading goals...</div>
+        </div>
+      </section>
+
+      <!-- 3. Recovery Plan (Timetable + Working Days + Holidays) -->
+      <section class="table-card" style="margin-bottom:24px;">
+        <div class="table-card-header">
+          <div class="table-card-title"><i class="fas fa-route" style="color:var(--warning-color);" aria-hidden="true"></i><span>Smart Recovery Plan (Timetable &amp; Holiday Calendar Merged)</span></div>
+          <span class="badge badge-info" id="recoveryCalendarBadge">Checking calendar...</span>
+        </div>
+        <div class="table-responsive" tabindex="0">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Upcoming Date</th>
+                <th>Time &amp; Room</th>
+                <th>Subject</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="recoveryScheduleBody">
+              <tr><td colspan="4" style="text-align:center; padding:18px;">Generating recovery schedule...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 4. Shareable Weekly Personal Recap Card (Zero-PII Canvas) + Opt-In Leaderboard -->
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap:20px;">
+        <section class="filter-card">
+          <h3 style="font-size:16px; font-weight:700; margin-bottom:6px;"><i class="fas fa-image" style="color:var(--primary-500);" aria-hidden="true"></i> Shareable Weekly Personal Recap (Zero PII)</h3>
+          <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:12px;">Generated locally on canvas with no name, USN, or email so you can safely share your attendance streak.</p>
+          <canvas id="weeklyRecapCanvas" width="800" height="420" style="width:100%; height:auto; border-radius:12px; border:1px solid var(--border-color); display:block; margin-bottom:12px;"></canvas>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <button type="button" id="downloadRecapBtn" class="btn btn-primary btn-sm"><i class="fas fa-download" aria-hidden="true"></i> Download Recap PNG</button>
+            <button type="button" id="sendRecapNotifBtn" class="btn btn-secondary btn-sm"><i class="fas fa-bell" aria-hidden="true"></i> Send In-App Recap Notification</button>
+          </div>
+        </section>
+
+        <section class="filter-card">
+          <h3 style="font-size:16px; font-weight:700; margin-bottom:6px;"><i class="fas fa-ranking-star" style="color:var(--warning-color);" aria-hidden="true"></i> Opt-In Section Leaderboard</h3>
+          <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:10px;">Strictly opt-in with optional anonymized alias. Only positive-standing peers (&ge;75%) are highlighted — zero shaming.</p>
+          <form id="leaderboardPrefsForm" style="display:flex; flex-direction:column; gap:8px; margin-bottom:14px; padding-bottom:12px; border-bottom:1px solid var(--border-color);">
+            <label style="font-size:13px; display:flex; align-items:center; gap:6px;"><input type="checkbox" id="prefOptInChk"> Opt into my section leaderboard</label>
+            <label style="font-size:13px; display:flex; align-items:center; gap:6px;"><input type="checkbox" id="prefAnonChk" checked> Show anonymized alias instead of real name</label>
+            <div style="display:flex; gap:8px;">
+              <input type="text" id="prefAliasInput" class="form-control" placeholder="Optional custom alias (e.g. Phoenix)" maxlength="40">
+              <button type="submit" class="btn btn-primary btn-sm">Save</button>
+            </div>
+          </form>
+          <div id="plannerLeaderboardList" style="font-size:13px;">Loading leaderboard...</div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div id="toast-container" class="toast-container" role="region" aria-label="Notifications"></div>
+  <script src="js/core/utils.js"></script>
+  <script src="js/core/theme.js"></script>
+  <script src="js/core/toast.js"></script>
+  <script src="js/core/api.js"></script>
+  <script src="js/core/auth.js"></script>
+  <script src="js/pages/planner.js"></script>
+</body>
+</html>

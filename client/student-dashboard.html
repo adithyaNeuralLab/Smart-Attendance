@@ -35,6 +35,9 @@
           <i class="far fa-calendar-alt" aria-hidden="true"></i>
           <span>Today</span>
         </div>
+        <a href="planner.html" class="btn btn-primary btn-sm" title="What-If Planner, Goals &amp; Recovery Plan">
+          <i class="fas fa-route" aria-hidden="true"></i> <span>Planner &amp; Goals</span>
+        </a>
         <a href="settings.html" class="btn btn-secondary btn-sm" title="Account settings & password">
           <i class="fas fa-cog" aria-hidden="true"></i> <span>Settings</span>
         </a>
@@ -115,6 +118,9 @@
       </div>
 
       <div style="display:flex; justify-content:flex-end; gap:10px; margin-bottom:20px; flex-wrap:wrap;" class="page-actions">
+        <a href="planner.html" class="btn btn-success">
+          <i class="fas fa-calculator" aria-hidden="true"></i> Open What-If Planner &amp; Recovery Plan
+        </a>
         <button type="button" id="openApplyLeaveBtn" class="btn btn-primary">
           <i class="fas fa-calendar-plus" aria-hidden="true"></i> Apply for Leave
         </button>
@@ -122,6 +128,35 @@
           <i class="fas fa-print" aria-hidden="true"></i> Print Summary
         </button>
       </div>
+
+      <!-- Student Engagement Hub: Streaks, Badges & Opt-In Leaderboard -->
+      <section class="filter-card" id="studentEngagementHub" style="margin-bottom:20px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+          <div>
+            <h3 style="font-size:16px; font-weight:700; margin-bottom:2px;"><i class="fas fa-fire" style="color:var(--warning-color);" aria-hidden="true"></i> Streaks, Badges &amp; Motivation</h3>
+            <p style="font-size:12.5px; color:var(--text-muted); margin:0;">Approved leaves activate Streak Freeze automatically. Opt into the anonymized section leaderboard or launch your What-If Planner.</p>
+          </div>
+          <a href="planner.html" class="btn btn-secondary btn-sm"><i class="fas fa-bullseye" aria-hidden="true"></i> Goals &amp; Weekly Recap Card</a>
+        </div>
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:14px;">
+          <div style="padding:12px; border-radius:10px; background:var(--surface-subtle);">
+            <div style="font-size:11.5px; text-transform:uppercase; color:var(--text-muted); font-weight:700;">Attendance Streaks</div>
+            <div style="font-size:22px; font-weight:800; margin-top:4px;" id="hubStreakSummary">--</div>
+            <div style="font-size:12px; color:var(--text-muted);" id="hubStreakMeta">Loading streaks...</div>
+          </div>
+          <div style="padding:12px; border-radius:10px; background:var(--surface-subtle);">
+            <div style="font-size:11.5px; text-transform:uppercase; color:var(--text-muted); font-weight:700;">Badges Earned</div>
+            <div id="hubBadgesList" style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; font-size:12px;">Loading badges...</div>
+          </div>
+          <div style="padding:12px; border-radius:10px; background:var(--surface-subtle);">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-size:11.5px; text-transform:uppercase; color:var(--text-muted); font-weight:700;">Section Leaderboard (Opt-In)</span>
+              <label style="font-size:11.5px; display:flex; align-items:center; gap:4px;"><input type="checkbox" id="hubLeaderboardOptIn"> Join</label>
+            </div>
+            <div id="hubLeaderboardPreview" style="margin-top:8px; font-size:12px; color:var(--text-muted);">Loading...</div>
+          </div>
+        </div>
+      </section>
 
       <div class="stat-cards-grid">
         <div class="stat-card">

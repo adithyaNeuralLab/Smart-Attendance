@@ -97,6 +97,14 @@ flowchart LR
 - **Smart Recovery Plan Generator**: Merges weekly `TimetableSlot`s, remaining working days, and `AcademicEvent` holidays into a dated class-by-class attendance checklist.
 - **Shareable Weekly Personal Recap Card (Zero PII)**: Renders a downloadable PNG recap card locally on HTML5 `<canvas>` with **zero PII** (no name, USN, or email) alongside optional weekly in-app notifications.
 
+### 12. Academic Marks, Assessments, Correlation Analytics & NBA/NAAC CO/PO (`marks.html`, `student-dashboard.html`, `insights.html`)
+- **Models (`Assessment`, `MarkEntry`, `GradeScale`, `SemesterResult`)**: Supports `IA1`, `IA2`, `Assignment`, `Lab`, and `Quiz` assessments with `maxMarks`, `weight`, `date`, `absentFlag`, campus-configurable CBCS `GradeScale` bands, and persisted semester SGPA/CGPA results.
+- **Faculty Marks-Entry Grid (`marks.html`)**: Keyboard-navigable spreadsheet grid (`ArrowUp`/`ArrowDown`/`Enter`), **bulk paste from Excel/CSV** (`USN, Marks, AbsentFlag, Remarks`), strict validation (`0 <= marks <= maxMarks`), and **HoD Approval Lock** (`POST /api/v1/marks/assessments/:id/lock`) that freezes marks (`423 ASSESSMENT_LOCKED` on subsequent edits) with Admin-only emergency unlock.
+- **Student Marks Panel & SGPA/CGPA Calculator (`student-dashboard.html`)**: Shows per-subject assessments, weighted percentage, CBCS grade, class average, and **anonymized rank band** (`Top 10%`, `Top 25%`, etc. — zero peer names/USNs ever exposed) plus an interactive SGPA/CGPA simulator (`POST /api/v1/marks/student/cgpa-simulate`).
+- **Attendance vs. Marks Correlation Analytics (`insights.html`, `GET /api/v1/marks/correlation`)**: Interactive Chart.js scatter plot (`Attendance %` vs `Weighted Marks %`), overall and subject-wise **Pearson correlation coefficient (`r`)**, and an automated **HoD Attendance-Impact Insight** comparing students at `>= 75%` vs `< 75%` attendance.
+- **Marks-Aware AI Risk Prediction (`predictionEngine.js`)**: Automatically computes each student's chronological **assessment trend** (`Improving` / `Declining` / `Stable`) and adjusts AI dropout/defaulter risk scores and recommendations accordingly.
+- **NBA/NAAC CO/PO Mapping & Formula-Safe CSV Exports**: Optional Course-Outcome (`CO1`–`CO6`) and Program-Outcome (`PO1`–`PO12`) toggle per assessment with attainment level reporting (Level 0–3) and formula-injection-safe CSV downloads (`GET /api/v1/marks/export/csv` & `?type=copo`).
+
 ---
 
 ## Security & Vulnerability Hardening
@@ -125,11 +133,11 @@ smart-attendance-system/
 │   ├── config/                    # env.js, db.js, openapi.js (OpenAPI 3.0.3 spec)
 │   ├── middleware/                # security.js, validate.js, authMiddleware.js, idempotency.js, requestLogger.js, errorHandler.js
 │   ├── services/                  # jobQueue.js (BullMQ/in-process), jobProcessors.js, cronScheduler.js, cacheService.js, badgeService.js, eligibilityService.js, notificationService.js
-│   ├── utils/                     # AppError, logger (pino), fraudEngine, faceEmbedding, engagementMath, attendanceMath, predictionEngine, cryptoSecurity, geoUtils, eventBus, csvExporter, auditLogger
-│   ├── models/                    # 32 Mongoose models (User, Student, Campus, Badge, StudentBadge, StudentGoal, FaceEmbedding, LivenessChallenge, FraudAlert, FraudSettings, JobRun, CronSchedule, IdempotencyRecord, etc.)
-│   ├── controllers/               # auth, attendance, attendanceMode, biometric, fraud, engagement, timetable, insights, governance, leave, parent, notification, system, job, student, teacher, subject, analytics, report, audit
+│   ├── utils/                     # AppError, logger (pino), fraudEngine, faceEmbedding, engagementMath, marksMath, attendanceMath, predictionEngine, cryptoSecurity, geoUtils, eventBus, csvExporter, auditLogger
+│   ├── models/                    # 36 Mongoose models (User, Student, Campus, Assessment, MarkEntry, GradeScale, SemesterResult, Badge, StudentBadge, StudentGoal, FaceEmbedding, LivenessChallenge, FraudAlert, FraudSettings, JobRun, CronSchedule, IdempotencyRecord, etc.)
+│   ├── controllers/               # auth, attendance, attendanceMode, biometric, fraud, engagement, marks, timetable, insights, governance, leave, parent, notification, system, job, student, teacher, subject, analytics, report, audit
 │   ├── routes/                    # apiV1Router.js + modular Express routers mounted under /api/v1 and /api
-│   ├── scripts/seed.js            # Repeatable demo dataset + default badges, cron schedules & fraud policy seeder
+│   ├── scripts/seed.js            # Repeatable demo dataset + default grade scale, assessments, marks, badges, cron schedules & fraud policy seeder
 │   ├── app.js
 │   └── server.js
 ├── tests/
@@ -141,7 +149,8 @@ smart-attendance-system/
 │   ├── async_jobs_cache.test.js   # Job queue retries/re-run, cron schedules, cache p95 & auto-invalidation, and Idempotency-Key replay tests
 │   ├── anti_proxy_fraud.test.js   # 5 fraud signals unit tests, rotating HMAC QR, proximity challenge, device binding approvals & E2E 3-student proxy alert tests
 │   ├── biometric_face.test.js     # Zero-raw-image guard, per-student AES-256-GCM embeddings, consent/revocation deletion, single-use expiring liveness, Kiosk 1:N + offline sync tests
-│   └── engagement_planner.test.js # What-If projection math, recovery plan holidays, streaks/freezes, 5 badge rules, opt-in anonymized leaderboard privacy & zero-PII recap tests
+│   ├── engagement_planner.test.js # What-If projection math, recovery plan holidays, streaks/freezes, 5 badge rules, opt-in anonymized leaderboard privacy & zero-PII recap tests
+│   └── marks_assessments.test.js  # Grade scale edge cases, SGPA/CGPA, marks lock (423), RBAC & peer privacy, correlation Pearson r, AI assessment trend & CSV formula safety tests
 ├── .github/workflows/ci.yml       # GitHub Actions CI (install, lint, test, npm audit --audit-level=high)
 ├── Dockerfile                     # Multi-stage non-root production container
 ├── docker-compose.yml             # App + MongoDB 7 + persistent volumes + healthchecks
@@ -257,7 +266,7 @@ npm audit --audit-level=high
 
 ## Automated Testing & Security Verification
 
-Run all 56 automated unit, API, security, v3.0.0 ecosystem, engineering foundation, async jobs/cache/idempotency, anti-proxy fraud, on-device biometric, and student engagement/planner tests:
+Run all 62 automated unit, API, security, v3.0.0 ecosystem, engineering foundation, async jobs/cache/idempotency, anti-proxy fraud, on-device biometric, student engagement/planner, and academic marks/correlation tests:
 ```powershell
 npm test
 ```

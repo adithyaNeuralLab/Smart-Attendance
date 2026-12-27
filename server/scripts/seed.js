@@ -33,8 +33,13 @@ const LivenessChallenge = require('../models/LivenessChallenge');
 const Badge = require('../models/Badge');
 const StudentBadge = require('../models/StudentBadge');
 const StudentGoal = require('../models/StudentGoal');
+const Assessment = require('../models/Assessment');
+const MarkEntry = require('../models/MarkEntry');
+const GradeScale = require('../models/GradeScale');
+const SemesterResult = require('../models/SemesterResult');
 const { DEFAULT_SCHEDULES } = require('../services/cronScheduler');
 const { DEFAULT_BADGE_DEFINITIONS } = require('../utils/engagementMath');
+const { DEFAULT_GRADE_BANDS } = require('../models/GradeScale');
 
 const seedData = async (shouldDisconnect = true) => {
   try {
@@ -73,7 +78,11 @@ const seedData = async (shouldDisconnect = true) => {
       LivenessChallenge.deleteMany({}),
       Badge.deleteMany({}),
       StudentBadge.deleteMany({}),
-      StudentGoal.deleteMany({})
+      StudentGoal.deleteMany({}),
+      Assessment.deleteMany({}),
+      MarkEntry.deleteMany({}),
+      GradeScale.deleteMany({}),
+      SemesterResult.deleteMany({})
     ]);
 
     // 0. Create Main Campus & Default Eligibility Rule
@@ -233,62 +242,314 @@ const seedData = async (shouldDisconnect = true) => {
     const studentPasswordHash = await Student.hashPassword('student123');
     const rawStudents = [
       // Top Attendance tier (>90%)
-      { name: 'Aarav Sharma', usn: '1MS21CS001', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'high' },
-      { name: 'Ananya Rao', usn: '1MS21CS002', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'high' },
-      { name: 'Rohan Verma', usn: '1MS21CS003', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'high' },
-      { name: 'Tanvi Deshmukh', usn: '1MS21CS004', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'high' },
-      { name: 'Pooja Hegde', usn: '1MS21CS005', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'high' },
-      { name: 'Aditi Joshi', usn: '1MS21CS006', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'high' },
-      { name: 'Manish Pandey', usn: '1MS21CS007', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'high' },
-      { name: 'Siddharth Jain', usn: '1MS21CS008', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'high' },
+      {
+        name: 'Aarav Sharma',
+        usn: '1MS21CS001',
+        sem: 5,
+        sec: 'A',
+        dept: 'Computer Science & Engineering',
+        targetTier: 'high'
+      },
+      {
+        name: 'Ananya Rao',
+        usn: '1MS21CS002',
+        sem: 5,
+        sec: 'A',
+        dept: 'Computer Science & Engineering',
+        targetTier: 'high'
+      },
+      {
+        name: 'Rohan Verma',
+        usn: '1MS21CS003',
+        sem: 5,
+        sec: 'A',
+        dept: 'Computer Science & Engineering',
+        targetTier: 'high'
+      },
+      {
+        name: 'Tanvi Deshmukh',
+        usn: '1MS21CS004',
+        sem: 5,
+        sec: 'A',
+        dept: 'Computer Science & Engineering',
+        targetTier: 'high'
+      },
+      {
+        name: 'Pooja Hegde',
+        usn: '1MS21CS005',
+        sem: 5,
+        sec: 'A',
+        dept: 'Computer Science & Engineering',
+        targetTier: 'high'
+      },
+      {
+        name: 'Aditi Joshi',
+        usn: '1MS21CS006',
+        sem: 5,
+        sec: 'A',
+        dept: 'Computer Science & Engineering',
+        targetTier: 'high'
+      },
+      {
+        name: 'Manish Pandey',
+        usn: '1MS21CS007',
+        sem: 5,
+        sec: 'A',
+        dept: 'Computer Science & Engineering',
+        targetTier: 'high'
+      },
+      {
+        name: 'Siddharth Jain',
+        usn: '1MS21CS008',
+        sem: 5,
+        sec: 'A',
+        dept: 'Computer Science & Engineering',
+        targetTier: 'high'
+      },
 
       // Good Attendance tier (75% - 89%)
-      { name: 'Karthik Reddy', usn: '1MS21CS009', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'medium' },
-      { name: 'Divya Nair', usn: '1MS21CS010', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'medium' },
-      { name: 'Neha Kulkarni', usn: '1MS21CS011', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'medium' },
-      { name: 'Aditya Sen', usn: '1MS21CS012', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'medium' },
-      { name: 'Shreya Iyer', usn: '1MS21CS013', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'medium' },
-      { name: 'Gautam Menon', usn: '1MS21CS014', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'medium' },
-      { name: 'Meera Pillai', usn: '1MS21CS015', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'medium' },
-      { name: 'Harish R', usn: '1MS21CS016', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'medium' },
-      { name: 'Varun Bhat', usn: '1MS21CS017', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'medium' },
+      {
+        name: 'Karthik Reddy',
+        usn: '1MS21CS009',
+        sem: 5,
+        sec: 'A',
+        dept: 'Computer Science & Engineering',
+        targetTier: 'medium'
+      },
+      {
+        name: 'Divya Nair',
+        usn: '1MS21CS010',
+        sem: 5,
+        sec: 'A',
+        dept: 'Computer Science & Engineering',
+        targetTier: 'medium'
+      },
+      {
+        name: 'Neha Kulkarni',
+        usn: '1MS21CS011',
+        sem: 5,
+        sec: 'A',
+        dept: 'Computer Science & Engineering',
+        targetTier: 'medium'
+      },
+      {
+        name: 'Aditya Sen',
+        usn: '1MS21CS012',
+        sem: 5,
+        sec: 'A',
+        dept: 'Computer Science & Engineering',
+        targetTier: 'medium'
+      },
+      {
+        name: 'Shreya Iyer',
+        usn: '1MS21CS013',
+        sem: 5,
+        sec: 'A',
+        dept: 'Computer Science & Engineering',
+        targetTier: 'medium'
+      },
+      {
+        name: 'Gautam Menon',
+        usn: '1MS21CS014',
+        sem: 5,
+        sec: 'A',
+        dept: 'Computer Science & Engineering',
+        targetTier: 'medium'
+      },
+      {
+        name: 'Meera Pillai',
+        usn: '1MS21CS015',
+        sem: 5,
+        sec: 'A',
+        dept: 'Computer Science & Engineering',
+        targetTier: 'medium'
+      },
+      {
+        name: 'Harish R',
+        usn: '1MS21CS016',
+        sem: 5,
+        sec: 'A',
+        dept: 'Computer Science & Engineering',
+        targetTier: 'medium'
+      },
+      {
+        name: 'Varun Bhat',
+        usn: '1MS21CS017',
+        sem: 5,
+        sec: 'A',
+        dept: 'Computer Science & Engineering',
+        targetTier: 'medium'
+      },
 
       // Low Attendance tier (<75% - Alerts trigger!)
-      { name: 'Rahul Gupta', usn: '1MS21CS018', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'low' },
-      { name: 'Vikram Singh', usn: '1MS21CS019', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'low' },
-      { name: 'Sneha Patil', usn: '1MS21CS020', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'critical' },
-      { name: 'Yashwanth Gowda', usn: '1MS21CS021', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'low' },
-      { name: 'Imran Khan', usn: '1MS21CS022', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'critical' },
-      { name: 'Deepak V', usn: '1MS21CS023', sem: 5, sec: 'A', dept: 'Computer Science & Engineering', targetTier: 'low' },
+      {
+        name: 'Rahul Gupta',
+        usn: '1MS21CS018',
+        sem: 5,
+        sec: 'A',
+        dept: 'Computer Science & Engineering',
+        targetTier: 'low'
+      },
+      {
+        name: 'Vikram Singh',
+        usn: '1MS21CS019',
+        sem: 5,
+        sec: 'A',
+        dept: 'Computer Science & Engineering',
+        targetTier: 'low'
+      },
+      {
+        name: 'Sneha Patil',
+        usn: '1MS21CS020',
+        sem: 5,
+        sec: 'A',
+        dept: 'Computer Science & Engineering',
+        targetTier: 'critical'
+      },
+      {
+        name: 'Yashwanth Gowda',
+        usn: '1MS21CS021',
+        sem: 5,
+        sec: 'A',
+        dept: 'Computer Science & Engineering',
+        targetTier: 'low'
+      },
+      {
+        name: 'Imran Khan',
+        usn: '1MS21CS022',
+        sem: 5,
+        sec: 'A',
+        dept: 'Computer Science & Engineering',
+        targetTier: 'critical'
+      },
+      {
+        name: 'Deepak V',
+        usn: '1MS21CS023',
+        sem: 5,
+        sec: 'A',
+        dept: 'Computer Science & Engineering',
+        targetTier: 'low'
+      },
 
       // Section B Students (Web Tech)
-      { name: 'Akash Mehta', usn: '1MS21CS024', sem: 5, sec: 'B', dept: 'Computer Science & Engineering', targetTier: 'high' },
-      { name: 'Kavya S', usn: '1MS21CS025', sem: 5, sec: 'B', dept: 'Computer Science & Engineering', targetTier: 'medium' },
-      { name: 'Nikhil Roy', usn: '1MS21CS026', sem: 5, sec: 'B', dept: 'Computer Science & Engineering', targetTier: 'low' },
-      { name: 'Bhavana M', usn: '1MS21CS027', sem: 5, sec: 'B', dept: 'Computer Science & Engineering', targetTier: 'high' },
-      { name: 'Rishi Kapoor', usn: '1MS21CS028', sem: 5, sec: 'B', dept: 'Computer Science & Engineering', targetTier: 'medium' },
-      { name: 'Swati Shenoy', usn: '1MS21CS029', sem: 5, sec: 'B', dept: 'Computer Science & Engineering', targetTier: 'critical' },
+      {
+        name: 'Akash Mehta',
+        usn: '1MS21CS024',
+        sem: 5,
+        sec: 'B',
+        dept: 'Computer Science & Engineering',
+        targetTier: 'high'
+      },
+      {
+        name: 'Kavya S',
+        usn: '1MS21CS025',
+        sem: 5,
+        sec: 'B',
+        dept: 'Computer Science & Engineering',
+        targetTier: 'medium'
+      },
+      {
+        name: 'Nikhil Roy',
+        usn: '1MS21CS026',
+        sem: 5,
+        sec: 'B',
+        dept: 'Computer Science & Engineering',
+        targetTier: 'low'
+      },
+      {
+        name: 'Bhavana M',
+        usn: '1MS21CS027',
+        sem: 5,
+        sec: 'B',
+        dept: 'Computer Science & Engineering',
+        targetTier: 'high'
+      },
+      {
+        name: 'Rishi Kapoor',
+        usn: '1MS21CS028',
+        sem: 5,
+        sec: 'B',
+        dept: 'Computer Science & Engineering',
+        targetTier: 'medium'
+      },
+      {
+        name: 'Swati Shenoy',
+        usn: '1MS21CS029',
+        sem: 5,
+        sec: 'B',
+        dept: 'Computer Science & Engineering',
+        targetTier: 'critical'
+      },
 
       // ISE Students (IS501)
-      { name: 'Abhinav Bhat', usn: '1MS21IS001', sem: 5, sec: 'A', dept: 'Information Science & Engineering', targetTier: 'high' },
-      { name: 'Chaitra Hegde', usn: '1MS21IS002', sem: 5, sec: 'A', dept: 'Information Science & Engineering', targetTier: 'medium' },
-      { name: 'Dhruv Mittal', usn: '1MS21IS003', sem: 5, sec: 'A', dept: 'Information Science & Engineering', targetTier: 'high' },
-      { name: 'Esha Mukherjee', usn: '1MS21IS004', sem: 5, sec: 'A', dept: 'Information Science & Engineering', targetTier: 'low' },
-      { name: 'Farhan Zaidi', usn: '1MS21IS005', sem: 5, sec: 'A', dept: 'Information Science & Engineering', targetTier: 'medium' },
-      { name: 'Gayatri Devi', usn: '1MS21IS006', sem: 5, sec: 'A', dept: 'Information Science & Engineering', targetTier: 'critical' }
+      {
+        name: 'Abhinav Bhat',
+        usn: '1MS21IS001',
+        sem: 5,
+        sec: 'A',
+        dept: 'Information Science & Engineering',
+        targetTier: 'high'
+      },
+      {
+        name: 'Chaitra Hegde',
+        usn: '1MS21IS002',
+        sem: 5,
+        sec: 'A',
+        dept: 'Information Science & Engineering',
+        targetTier: 'medium'
+      },
+      {
+        name: 'Dhruv Mittal',
+        usn: '1MS21IS003',
+        sem: 5,
+        sec: 'A',
+        dept: 'Information Science & Engineering',
+        targetTier: 'high'
+      },
+      {
+        name: 'Esha Mukherjee',
+        usn: '1MS21IS004',
+        sem: 5,
+        sec: 'A',
+        dept: 'Information Science & Engineering',
+        targetTier: 'low'
+      },
+      {
+        name: 'Farhan Zaidi',
+        usn: '1MS21IS005',
+        sem: 5,
+        sec: 'A',
+        dept: 'Information Science & Engineering',
+        targetTier: 'medium'
+      },
+      {
+        name: 'Gayatri Devi',
+        usn: '1MS21IS006',
+        sem: 5,
+        sec: 'A',
+        dept: 'Information Science & Engineering',
+        targetTier: 'critical'
+      }
     ];
 
     const studentDocs = [];
     for (let idx = 0; idx < rawStudents.length; idx++) {
       const s = rawStudents[idx];
       const internalScore =
-        s.targetTier === 'high' ? 91 : s.targetTier === 'medium' ? 80 : s.targetTier === 'low' ? 62 : 48;
+        s.targetTier === 'high'
+          ? 91
+          : s.targetTier === 'medium'
+            ? 80
+            : s.targetTier === 'low'
+              ? 62
+              : 48;
       const student = await Student.create({
         name: s.name,
         usn: s.usn,
         passwordHash: studentPasswordHash,
         email: `${s.name.toLowerCase().replace(/[^a-z]/g, '.')}@college.edu`,
-        parentEmail: idx === 0 ? 'parent.aarav@college.edu' : `parent.${s.usn.toLowerCase()}@college.edu`,
+        parentEmail:
+          idx === 0 ? 'parent.aarav@college.edu' : `parent.${s.usn.toLowerCase()}@college.edu`,
         department: s.dept,
         semester: s.sem,
         section: s.sec,
@@ -555,6 +816,154 @@ const seedData = async (shouldDisconnect = true) => {
       enforceDeviceBinding: true,
       updatedBy: adminUser._id
     });
+
+    // 8. Seed Campus GradeScale, Sample Assessments (IA1/IA2/Assignment + CO/PO), MarkEntries & Prior SemesterResults
+    console.log('[Seed] Creating GradeScale, Assessments, MarkEntries & SemesterResults...');
+    await GradeScale.create({
+      campusId: mainCampus._id,
+      name: 'Standard 10-Point CBCS Scale',
+      passPercentage: 40,
+      bands: DEFAULT_GRADE_BANDS,
+      updatedBy: adminUser._id
+    });
+
+    const seedAssessments = [];
+    const ia1Date = getPastDate(14);
+    const ia2Date = getPastDate(4);
+    const assignDate = getPastDate(9);
+
+    for (const subj of subjectDocs) {
+      const teacherObj = teacherDocs.find((t) => t._id.equals(subj.teacherId));
+      const creatorId = teacherObj ? teacherObj.userId : adminUser._id;
+
+      const created = await Assessment.insertMany([
+        {
+          campusId: mainCampus._id,
+          subjectId: subj._id,
+          department: subj.department,
+          semester: subj.semester,
+          section: subj.section,
+          title: `${subj.subjectCode} Internal Assessment 1`,
+          type: 'IA1',
+          maxMarks: 30,
+          weight: 40,
+          date: ia1Date.dateObj,
+          dateString: ia1Date.dateString,
+          coPoEnabled: true,
+          courseOutcomes: ['CO1'],
+          programOutcomes: ['PO1', 'PO2'],
+          coAttainmentTargetPct: 65,
+          locked: true,
+          lockedBy: adminUser._id,
+          lockedByName: adminUser.name,
+          lockedAt: new Date(),
+          createdBy: creatorId
+        },
+        {
+          campusId: mainCampus._id,
+          subjectId: subj._id,
+          department: subj.department,
+          semester: subj.semester,
+          section: subj.section,
+          title: `${subj.subjectCode} Internal Assessment 2`,
+          type: 'IA2',
+          maxMarks: 30,
+          weight: 40,
+          date: ia2Date.dateObj,
+          dateString: ia2Date.dateString,
+          coPoEnabled: true,
+          courseOutcomes: ['CO2'],
+          programOutcomes: ['PO2', 'PO3'],
+          coAttainmentTargetPct: 65,
+          locked: false,
+          createdBy: creatorId
+        },
+        {
+          campusId: mainCampus._id,
+          subjectId: subj._id,
+          department: subj.department,
+          semester: subj.semester,
+          section: subj.section,
+          title: `${subj.subjectCode} Practical Assignment`,
+          type: 'Assignment',
+          maxMarks: 20,
+          weight: 20,
+          date: assignDate.dateObj,
+          dateString: assignDate.dateString,
+          coPoEnabled: false,
+          locked: false,
+          createdBy: creatorId
+        }
+      ]);
+      seedAssessments.push(...created);
+    }
+
+    const markEntriesToInsert = [];
+    for (const assess of seedAssessments) {
+      const eligibleStudents = studentDocs.filter(
+        (st) =>
+          st.department === assess.department &&
+          st.semester === assess.semester &&
+          st.section === assess.section
+      );
+      for (let i = 0; i < eligibleStudents.length; i++) {
+        const st = eligibleStudents[i];
+        let baseRatio = 0.85;
+        if (st.targetTier === 'high') baseRatio = 0.86 + (i % 5) * 0.025;
+        else if (st.targetTier === 'medium') baseRatio = 0.72 + (i % 5) * 0.025;
+        else if (st.targetTier === 'low') baseRatio = 0.52 + (i % 4) * 0.03;
+        else baseRatio = 0.34 + (i % 4) * 0.03;
+
+        // Give critical students a slightly declining IA2 vs IA1 trend for AI trajectory demo
+        if (assess.type === 'IA2' && st.targetTier === 'critical') {
+          baseRatio = Math.max(0.2, baseRatio - 0.1);
+        } else if (assess.type === 'IA2' && st.targetTier === 'high') {
+          baseRatio = Math.min(0.98, baseRatio + 0.04);
+        }
+
+        const rawMarks = Math.min(
+          assess.maxMarks,
+          Math.max(0, Math.round(assess.maxMarks * baseRatio))
+        );
+        markEntriesToInsert.push({
+          campusId: mainCampus._id,
+          assessmentId: assess._id,
+          subjectId: assess.subjectId,
+          studentId: st._id,
+          marks: rawMarks,
+          absentFlag: false,
+          remarks: '',
+          enteredBy: assess.createdBy
+        });
+      }
+    }
+    await MarkEntry.insertMany(markEntriesToInsert);
+
+    // Seed prior Semester 4 results for CGPA continuity
+    await SemesterResult.insertMany(
+      studentDocs.map((st) => {
+        const priorSgpa =
+          st.targetTier === 'high'
+            ? 9.1
+            : st.targetTier === 'medium'
+              ? 8.1
+              : st.targetTier === 'low'
+                ? 6.6
+                : 5.4;
+        return {
+          campusId: mainCampus._id,
+          studentId: st._id,
+          department: st.department,
+          semester: Math.max(1, st.semester - 1),
+          academicYear: '2025-2026',
+          sgpa: priorSgpa,
+          cgpa: priorSgpa,
+          totalCredits: 20,
+          subjects: [],
+          finalized: true
+        };
+      })
+    );
 
     await AuditLog.create({
       actorId: adminUser._id,

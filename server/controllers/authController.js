@@ -7,7 +7,9 @@ const LeaveRequest = require('../models/LeaveRequest');
 const UserSession = require('../models/UserSession');
 const AcademicEvent = require('../models/AcademicEvent');
 const FraudSettings = require('../models/FraudSettings');
+const MarkEntry = require('../models/MarkEntry');
 const { computeDeviceFingerprintHash } = require('../utils/fraudEngine');
+const { computeAssessmentTrend } = require('../utils/marksMath');
 const {
   calculatePercentage,
   getAttendanceStatus,
@@ -108,7 +110,8 @@ exports.login = async (req, res, next) => {
     if (user && user.lockUntil && user.lockUntil > new Date()) {
       return res.status(423).json({
         success: false,
-        message: 'Account temporarily locked due to multiple failed attempts. Try again in 15 minutes.'
+        message:
+          'Account temporarily locked due to multiple failed attempts. Try again in 15 minutes.'
       });
     }
 
@@ -207,7 +210,8 @@ exports.studentLogin = async (req, res, next) => {
     if (student && student.lockUntil && student.lockUntil > new Date()) {
       return res.status(423).json({
         success: false,
-        message: 'Student account temporarily locked due to multiple failed attempts. Try again in 15 minutes.'
+        message:
+          'Student account temporarily locked due to multiple failed attempts. Try again in 15 minutes.'
       });
     }
 
@@ -221,10 +225,7 @@ exports.studentLogin = async (req, res, next) => {
     }
 
     // Non-invasive device binding (hashed userAgent + platform + stable client salt)
-    const rawSalt = asCleanString(
-      req.body.deviceSalt || req.headers['x-device-salt'] || '',
-      128
-    );
+    const rawSalt = asCleanString(req.body.deviceSalt || req.headers['x-device-salt'] || '', 128);
     const rawPlatform = asCleanString(
       req.body.devicePlatform || req.headers['x-device-platform'] || 'web',
       80
@@ -248,7 +249,8 @@ exports.studentLogin = async (req, res, next) => {
 
     if (incomingDeviceHash && env.ENABLE_DEVICE_BINDING) {
       const policy =
-        (student.campusId && (await FraudSettings.findOne({ campusId: student.campusId }).lean())) ||
+        (student.campusId &&
+          (await FraudSettings.findOne({ campusId: student.campusId }).lean())) ||
         (await FraudSettings.findOne({ campusId: null }).lean());
       const enforceBinding = policy ? policy.enforceDeviceBinding !== false : true;
 
@@ -393,7 +395,9 @@ exports.verifyTwoFactorChallenge = async (req, res, next) => {
   try {
     const { challengeToken, code } = req.body;
     if (!challengeToken || !code) {
-      return res.status(400).json({ success: false, message: 'Challenge token and verification code are required.' });
+      return res
+        .status(400)
+        .json({ success: false, message: 'Challenge token and verification code are required.' });
     }
 
     let decoded;
@@ -413,7 +417,9 @@ exports.verifyTwoFactorChallenge = async (req, res, next) => {
         student.emailOtpExpires > new Date() &&
         student.emailOtpHash === sha256Hex(cleanCode);
       if (!validOtp) {
-        return res.status(401).json({ success: false, message: 'Invalid or expired verification code.' });
+        return res
+          .status(401)
+          .json({ success: false, message: 'Invalid or expired verification code.' });
       }
       student.emailOtpHash = '';
       student.emailOtpExpires = null;
@@ -421,7 +427,13 @@ exports.verifyTwoFactorChallenge = async (req, res, next) => {
         req,
         userDoc: student,
         userModel: 'Student',
-        tokenPayload: { id: student._id, role: 'student', name: student.name, usn: student.usn, email: student.email }
+        tokenPayload: {
+          id: student._id,
+          role: 'student',
+          name: student.name,
+          usn: student.usn,
+          email: student.email
+        }
       });
       return res.status(200).json({
         success: true,
@@ -584,7 +596,13 @@ exports.toggleTwoFactor = async (req, res, next) => {
       targetId: req.user.id || req.user._id,
       details: `2FA set to ${enabled}`
     });
-    res.status(200).json({ success: true, twoFactorEnabled: enabled, message: `Two-factor authentication ${enabled ? 'enabled' : 'disabled'}.` });
+    res
+      .status(200)
+      .json({
+        success: true,
+        twoFactorEnabled: enabled,
+        message: `Two-factor authentication ${enabled ? 'enabled' : 'disabled'}.`
+      });
   } catch (err) {
     next(err);
   }
@@ -641,7 +659,8 @@ exports.forgotPassword = async (req, res, next) => {
 
     res.status(200).json({
       success: true,
-      message: 'If a matching account exists, a verification code has been dispatched to the registered email.'
+      message:
+        'If a matching account exists, a verification code has been dispatched to the registered email.'
     });
   } catch (err) {
     next(err);
@@ -657,7 +676,12 @@ exports.resetPassword = async (req, res, next) => {
     const newPassword = typeof req.body.newPassword === 'string' ? req.body.newPassword : '';
 
     if (!identifier || !code || !newPassword) {
-      return res.status(400).json({ success: false, message: 'Identifier, verification code, and new password are required.' });
+      return res
+        .status(400)
+        .json({
+          success: false,
+          message: 'Identifier, verification code, and new password are required.'
+        });
     }
     const pwdErr = validatePassword(newPassword, 6);
     if (pwdErr) return res.status(400).json({ success: false, message: pwdErr });
@@ -781,8 +805,28 @@ exports.getStudentDashboardData = async (req, res, next) => {
     const overallStatus = getAttendanceStatus(overallPercentage, thresholdPct);
     const overallAdvice = calculateEligibilityAdvice(overallPresent, overallAbsent, thresholdPct);
 
-    const allRecordsAsc = await AttendanceRecord.find({ studentId: student._id }).sort({ date: 1 }).lean();
-    const prediction = predictStudentTrajectory(allRecordsAsc, student.internalScore ?? 78, thresholdPct);
+    const [allRecordsAsc, studentMarks] = await Promise.all([
+      AttendanceRecord.find({ studentId: student._id }).sort({ date: 1 }).lean(),
+      MarkEntry.find({ studentId: student._id })
+        .populate('assessmentId', 'maxMarks dateString')
+        .sort({ createdAt: 1 })
+        .lean()
+    ]);
+    const markPoints = studentMarks
+      .filter((m) => m.assessmentId && m.assessmentId.maxMarks > 0)
+      .map((m) => ({
+        dateString: m.assessmentId.dateString || '',
+        percentage: m.absentFlag ? 0 : (m.marks / m.assessmentId.maxMarks) * 100
+      }))
+      .sort((a, b) => a.dateString.localeCompare(b.dateString));
+    const assessmentTrend = computeAssessmentTrend(markPoints);
+    const prediction = predictStudentTrajectory(
+      allRecordsAsc,
+      student.internalScore ?? 78,
+      thresholdPct,
+      20,
+      assessmentTrend
+    );
 
     const recentRecords = await AttendanceRecord.find({ studentId: student._id })
       .populate('subjectId', 'subjectName subjectCode')
@@ -854,7 +898,8 @@ exports.getMe = async (req, res, next) => {
 
 exports.changePassword = async (req, res, next) => {
   try {
-    const currentPassword = typeof req.body.currentPassword === 'string' ? req.body.currentPassword : '';
+    const currentPassword =
+      typeof req.body.currentPassword === 'string' ? req.body.currentPassword : '';
     const newPassword = typeof req.body.newPassword === 'string' ? req.body.newPassword : '';
 
     if (!currentPassword || !newPassword) {
@@ -970,7 +1015,8 @@ exports.setupAdmin = async (req, res, next) => {
     if (adminCount > 0) {
       return res.status(403).json({
         success: false,
-        message: 'An administrator account already exists. Please login using your admin credentials.'
+        message:
+          'An administrator account already exists. Please login using your admin credentials.'
       });
     }
 
@@ -980,7 +1026,9 @@ exports.setupAdmin = async (req, res, next) => {
     const department = asCleanString(req.body.department, 100) || 'Administration';
 
     if (!name || !email || !password) {
-      return res.status(400).json({ success: false, message: 'Please provide name, email, and password.' });
+      return res
+        .status(400)
+        .json({ success: false, message: 'Please provide name, email, and password.' });
     }
 
     const pwdError = validatePassword(password, 8);

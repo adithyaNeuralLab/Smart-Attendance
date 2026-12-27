@@ -7,6 +7,9 @@ document.addEventListener('DOMContentLoaded', () => {
   loadStudentDashboard();
   loadMyLeaves();
   loadStudentEngagementSection();
+  loadStudentMarksPanel();
+
+  document.getElementById('runCgpaSimBtn')?.addEventListener('click', handleSimulateCgpa);
 
   document.getElementById('hubLeaderboardOptIn')?.addEventListener('change', async (e) => {
     try {
@@ -14,7 +17,11 @@ document.addEventListener('DOMContentLoaded', () => {
         method: 'PUT',
         body: { leaderboardOptIn: e.target.checked, anonymizedAlias: true }
       });
-      showToast('Leaderboard Updated', e.target.checked ? 'Joined opt-in anonymized leaderboard.' : 'Opted out of leaderboard.', 'info');
+      showToast(
+        'Leaderboard Updated',
+        e.target.checked ? 'Joined opt-in anonymized leaderboard.' : 'Opted out of leaderboard.',
+        'info'
+      );
       loadStudentLeaderboardPreview();
     } catch (err) {
       e.target.checked = !e.target.checked;
@@ -46,15 +53,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('detectGpsBtn')?.addEventListener('click', detectStudentGps);
   document.getElementById('studentQrScanForm')?.addEventListener('submit', handleQrScan);
-  document.getElementById('bioConsentToggle')?.addEventListener('change', handleBiometricConsentToggle);
+  document
+    .getElementById('bioConsentToggle')
+    ?.addEventListener('change', handleBiometricConsentToggle);
   document.getElementById('submitBiometricBtn')?.addEventListener('click', handleBiometricCheckin);
-  document.getElementById('studentCorrectionForm')?.addEventListener('submit', handleSubmitCorrection);
+  document
+    .getElementById('studentCorrectionForm')
+    ?.addEventListener('submit', handleSubmitCorrection);
 
   document.getElementById('studentLogsTableBody')?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-correct-id]');
     if (!btn) return;
     document.getElementById('corrRecordId').value = btn.dataset.correctId;
-    document.getElementById('corrSummaryBox').textContent = btn.dataset.correctLabel || 'Selected class record';
+    document.getElementById('corrSummaryBox').textContent =
+      btn.dataset.correctLabel || 'Selected class record';
     document.getElementById('corrReason').value = '';
     openDialog('correctionDialog');
   });
@@ -83,7 +95,8 @@ async function loadStudentDashboard() {
     document.getElementById('studentFullName').textContent = student.name;
     document.getElementById('studentUSNText').textContent = student.usn;
     document.getElementById('studentDeptPill').textContent = student.department;
-    document.getElementById('studentSemSecPill').textContent = `Semester ${student.semester} - Section ${student.section}`;
+    document.getElementById('studentSemSecPill').textContent =
+      `Semester ${student.semester} - Section ${student.section}`;
     document.getElementById('studentAvatarText').textContent = getInitials(student.name, 'ST');
 
     const overallPct = analytics.overallPercentage;
@@ -122,7 +135,8 @@ async function loadStudentDashboard() {
       `;
     }
 
-    document.getElementById('cardTotalConducted').textContent = analytics.totalClassesConducted || 0;
+    document.getElementById('cardTotalConducted').textContent =
+      analytics.totalClassesConducted || 0;
     document.getElementById('cardClassesAttended').textContent = analytics.classesAttended || 0;
     document.getElementById('cardClassesMissed').textContent = analytics.classesMissed || 0;
 
@@ -261,7 +275,11 @@ function renderRecentLogsTable(records) {
   tbody.innerHTML = records
     .map((rec) => {
       const badgeClass =
-        rec.status === 'Present' ? 'badge-success' : rec.status === 'Absent' ? 'badge-danger' : 'badge-leave';
+        rec.status === 'Present'
+          ? 'badge-success'
+          : rec.status === 'Absent'
+            ? 'badge-danger'
+            : 'badge-leave';
       const subjCode = rec.subjectId ? escapeHTML(rec.subjectId.subjectCode) : 'Subject';
       const subjName = rec.subjectId ? escapeHTML(rec.subjectId.subjectName) : '-';
 
@@ -291,7 +309,10 @@ async function loadMyLeaves() {
 
     if (subjectSelect) {
       const opts = subjects
-        .map((s) => `<option value="${escapeHTML(s._id)}">[${escapeHTML(s.subjectCode)}] ${escapeHTML(s.subjectName)}</option>`)
+        .map(
+          (s) =>
+            `<option value="${escapeHTML(s._id)}">[${escapeHTML(s.subjectCode)}] ${escapeHTML(s.subjectName)}</option>`
+        )
         .join('');
       subjectSelect.innerHTML = '<option value="">All Subjects (Full Day)</option>' + opts;
       const bioSelect = document.getElementById('bioSubjectSelect');
@@ -313,7 +334,11 @@ async function loadMyLeaves() {
     tbody.innerHTML = leaves
       .map((l) => {
         const badgeClass =
-          l.status === 'Approved' ? 'badge-success' : l.status === 'Rejected' ? 'badge-danger' : 'badge-warning';
+          l.status === 'Approved'
+            ? 'badge-success'
+            : l.status === 'Rejected'
+              ? 'badge-danger'
+              : 'badge-warning';
         const subj = l.subjectId ? `${escapeHTML(l.subjectId.subjectCode)}` : 'All Subjects';
         return `
           <tr>
@@ -366,7 +391,11 @@ async function handleApplyLeave(e) {
       method: 'POST',
       body: { startDate, endDate, leaveType, subjectId, reason, attachment }
     });
-    showToast('Leave Submitted', 'Your leave request has been sent to faculty for review.', 'success');
+    showToast(
+      'Leave Submitted',
+      'Your leave request has been sent to faculty for review.',
+      'success'
+    );
     document.getElementById('studentLeaveForm').reset();
     closeDialog('studentLeaveDialog');
     loadMyLeaves();
@@ -410,11 +439,15 @@ function renderAcademicCalendar(events) {
   const tbody = document.getElementById('studentCalendarBody');
   if (!tbody) return;
   if (!events.length) {
-    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:18px; color:var(--text-muted);">No upcoming academic calendar events.</td></tr>';
+    tbody.innerHTML =
+      '<tr><td colspan="4" style="text-align:center; padding:18px; color:var(--text-muted);">No upcoming academic calendar events.</td></tr>';
     return;
   }
   tbody.innerHTML = events
-    .map((ev) => `<tr><td><strong>${escapeHTML(ev.startDate)}</strong>${ev.endDate && ev.endDate !== ev.startDate ? ` → ${escapeHTML(ev.endDate)}` : ''}</td><td><strong>${escapeHTML(ev.title)}</strong></td><td><span class="badge badge-info">${escapeHTML(ev.eventType)}</span></td><td>${escapeHTML(ev.description || '-')}</td></tr>`)
+    .map(
+      (ev) =>
+        `<tr><td><strong>${escapeHTML(ev.startDate)}</strong>${ev.endDate && ev.endDate !== ev.startDate ? ` → ${escapeHTML(ev.endDate)}` : ''}</td><td><strong>${escapeHTML(ev.title)}</strong></td><td><span class="badge badge-info">${escapeHTML(ev.eventType)}</span></td><td>${escapeHTML(ev.description || '-')}</td></tr>`
+    )
     .join('');
 }
 
@@ -429,10 +462,12 @@ function detectStudentGps() {
     (pos) => {
       document.getElementById('scanLat').value = pos.coords.latitude.toFixed(6);
       document.getElementById('scanLng').value = pos.coords.longitude.toFixed(6);
-      lastGpsAccuracy = typeof pos.coords.accuracy === 'number' ? Math.round(pos.coords.accuracy) : null;
+      lastGpsAccuracy =
+        typeof pos.coords.accuracy === 'number' ? Math.round(pos.coords.accuracy) : null;
       showToast('GPS Locked', 'Coordinates updated from device GPS.', 'success');
     },
-    () => showToast('GPS Denied', 'Could not read GPS location; using manual coordinates.', 'warning')
+    () =>
+      showToast('GPS Denied', 'Could not read GPS location; using manual coordinates.', 'warning')
   );
 }
 
@@ -564,4 +599,139 @@ async function loadStudentLeaderboardPreview() {
       )
       .join('');
   } catch (_err) {}
+}
+
+async function loadStudentMarksPanel() {
+  const tbody = document.getElementById('studentMarksTableBody');
+  if (!tbody) return;
+  try {
+    const res = await apiFetch('/marks/student/me');
+    const data = res.data;
+
+    const scaleBadge = document.getElementById('studentGradeScaleBadge');
+    const sgpaBadge = document.getElementById('studentSgpaBadge');
+    const cgpaBadge = document.getElementById('studentCgpaBadge');
+
+    if (scaleBadge) scaleBadge.textContent = data.gradeScaleName || 'CBCS Grade Scale';
+    if (sgpaBadge) sgpaBadge.textContent = `SGPA: ${Number(data.sgpa || 0).toFixed(2)}`;
+    if (cgpaBadge) cgpaBadge.textContent = `CGPA: ${Number(data.cgpa || 0).toFixed(2)}`;
+
+    const priorCreditsSum = (data.priorSemesters || []).reduce(
+      (acc, p) => acc + (Number(p.totalCredits) || 0),
+      0
+    );
+    const priorWeighted = (data.priorSemesters || []).reduce(
+      (acc, p) => acc + (Number(p.sgpa) || 0) * (Number(p.totalCredits) || 0),
+      0
+    );
+    const priorCgpaEl = document.getElementById('simPriorCgpa');
+    const priorCredEl = document.getElementById('simPriorCredits');
+    if (priorCgpaEl && priorCreditsSum > 0) {
+      priorCgpaEl.value = (priorWeighted / priorCreditsSum).toFixed(2);
+    }
+    if (priorCredEl && priorCreditsSum > 0) {
+      priorCredEl.value = String(priorCreditsSum);
+    }
+
+    const subjects = data.subjects || [];
+    if (!subjects.length) {
+      tbody.innerHTML =
+        '<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--text-muted);">No published assessments for your enrolled subjects yet.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = subjects
+      .map((s) => {
+        const chips = (s.entries || []).length
+          ? s.entries
+              .map((e) => {
+                const scoreText = e.absentFlag ? 'AB' : `${Number(e.marks)}/${Number(e.maxMarks)}`;
+                return `<span class="badge badge-neutral" style="margin:2px 4px 2px 0;">${escapeHTML(e.type)}: ${escapeHTML(scoreText)}</span>`;
+              })
+              .join('')
+          : '<span style="color:var(--text-muted); font-size:12px;">Pending marks</span>';
+
+        const gradeBadge = s.passed ? 'badge-success' : 'badge-danger';
+        const bandText = s.rankBand || 'Unranked';
+        const classAvgText =
+          s.classAverage !== null && s.classAverage !== undefined
+            ? `${Number(s.classAverage).toFixed(1)}%`
+            : '--';
+
+        return `
+          <tr>
+            <td>
+              <strong style="color:var(--primary-500); font-family:monospace;">${escapeHTML(s.subjectCode)}</strong>
+              <div style="font-size:12px; color:var(--text-muted);">${escapeHTML(s.subjectName)} (${Number(s.credits || 4)} cr)</div>
+            </td>
+            <td>${chips}</td>
+            <td style="text-align:center;"><strong>${Number(s.weightedPercentage || 0).toFixed(1)}%</strong></td>
+            <td style="text-align:center;"><span class="badge ${gradeBadge}">${escapeHTML(s.grade || '-')} (${Number(s.gradePoint || 0)})</span></td>
+            <td style="text-align:center;">${escapeHTML(classAvgText)}</td>
+            <td style="text-align:center;">
+              <span class="badge badge-info">${escapeHTML(bandText)}</span>
+              ${s.cohortSize ? `<div style="font-size:11px; color:var(--text-muted);">Cohort: ${Number(s.cohortSize)}</div>` : ''}
+            </td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    renderCgpaSimulatorInputs(subjects);
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:20px; color:var(--text-muted);">${escapeHTML(err.message || 'Could not load marks')}</td></tr>`;
+  }
+}
+
+function renderCgpaSimulatorInputs(subjects) {
+  const container = document.getElementById('cgpaSimSubjectsContainer');
+  if (!container) return;
+  container.innerHTML = subjects
+    .map(
+      (s, idx) => `
+        <div style="padding:8px 10px; border-radius:8px; background:var(--surface-card); border:1px solid var(--border-color); display:flex; align-items:center; justify-content:space-between; gap:8px;">
+          <div style="font-size:12px;">
+            <strong style="font-family:monospace;">${escapeHTML(s.subjectCode)}</strong>
+            <span style="color:var(--text-muted);">(${Number(s.credits || 4)}cr)</span>
+          </div>
+          <input type="number" class="form-control sim-subject-pct" data-sim-idx="${idx}" data-sim-code="${escapeHTML(s.subjectCode)}" data-sim-credits="${Number(s.credits || 4)}" min="0" max="100" step="0.5" value="${Number(s.weightedPercentage || 0).toFixed(1)}" aria-label="${escapeHTML(s.subjectCode)} projected percentage" style="width:82px; padding:4px 6px; font-size:12px;">
+        </div>
+      `
+    )
+    .join('');
+}
+
+async function handleSimulateCgpa() {
+  const resultBox = document.getElementById('cgpaSimResultBox');
+  const inputs = Array.from(document.querySelectorAll('.sim-subject-pct'));
+  if (!inputs.length) {
+    showToast('No Subjects', 'No enrolled subjects available to simulate.', 'info');
+    return;
+  }
+
+  const subjects = inputs.map((inp) => ({
+    subjectCode: inp.dataset.simCode,
+    credits: Number(inp.dataset.simCredits) || 4,
+    percentage: Math.min(100, Math.max(0, Number(inp.value) || 0))
+  }));
+
+  const priorCgpa = Number(document.getElementById('simPriorCgpa')?.value);
+  const priorCredits = Number(document.getElementById('simPriorCredits')?.value);
+  const priorSemesters =
+    Number.isFinite(priorCgpa) && Number.isFinite(priorCredits) && priorCredits > 0
+      ? [{ sgpa: priorCgpa, totalCredits: priorCredits }]
+      : [];
+
+  try {
+    const res = await apiFetch('/marks/student/cgpa-simulate', {
+      method: 'POST',
+      body: { subjects, priorSemesters }
+    });
+    const out = res.data;
+    if (resultBox) {
+      resultBox.innerHTML = `Projected SGPA: <span style="color:var(--success-color);">${Number(out.sgpa).toFixed(2)}</span> &middot; CGPA: <span style="color:var(--primary-500);">${Number(out.cgpa).toFixed(2)}</span> (${Number(out.cumulativeCredits)} cr)`;
+    }
+  } catch (err) {
+    showToast('Simulation Failed', err.message, 'error');
+  }
 }

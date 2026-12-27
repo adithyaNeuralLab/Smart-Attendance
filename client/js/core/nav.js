@@ -30,17 +30,33 @@
         label: 'Academic Management',
         items: [
           { href: 'students.html', icon: 'fa-user-graduate', label: 'Students' },
-          { href: 'teachers.html', icon: 'fa-chalkboard-teacher', label: 'Teachers', adminOnly: true },
-          { href: 'subjects.html', icon: 'fa-book-open', label: 'Subjects & Classes' }
+          {
+            href: 'teachers.html',
+            icon: 'fa-chalkboard-teacher',
+            label: 'Teachers',
+            adminOnly: true
+          },
+          { href: 'subjects.html', icon: 'fa-book-open', label: 'Subjects & Classes' },
+          { href: 'marks.html', icon: 'fa-marker', label: 'Marks & Assessments' }
         ]
       },
       {
         label: 'Intelligence & Reports',
         items: [
           { href: 'insights.html', icon: 'fa-brain', label: 'AI & Institutional Insights' },
-          { href: 'hod-portal.html', icon: 'fa-building-columns', label: 'HoD Portal', hodOrAdmin: true },
+          {
+            href: 'hod-portal.html',
+            icon: 'fa-building-columns',
+            label: 'HoD Portal',
+            hodOrAdmin: true
+          },
           { href: 'analytics.html', icon: 'fa-chart-line', label: 'Analytics' },
-          { href: 'low-attendance.html', icon: 'fa-triangle-exclamation', label: 'Low Attendance', badgeId: 'sidebarLowAlertCount' },
+          {
+            href: 'low-attendance.html',
+            icon: 'fa-triangle-exclamation',
+            label: 'Low Attendance',
+            badgeId: 'sidebarLowAlertCount'
+          },
           { href: 'reports.html', icon: 'fa-file-csv', label: 'Reports & Export' }
         ]
       },
@@ -48,9 +64,19 @@
         label: 'Governance & System',
         items: [
           { href: 'fraud-review.html', icon: 'fa-user-shield', label: 'Fraud & Proxy Review' },
-          { href: 'governance.html', icon: 'fa-sliders', label: 'Rules, Campus & Backups', adminOnly: true },
+          {
+            href: 'governance.html',
+            icon: 'fa-sliders',
+            label: 'Rules, Campus & Backups',
+            adminOnly: true
+          },
           { href: 'jobs.html', icon: 'fa-gears', label: 'Jobs & Schedules', adminOnly: true },
-          { href: 'audit-logs.html', icon: 'fa-shield-halved', label: 'Audit Logs', adminOnly: true },
+          {
+            href: 'audit-logs.html',
+            icon: 'fa-shield-halved',
+            label: 'Audit Logs',
+            adminOnly: true
+          },
           { href: 'settings.html', icon: 'fa-cog', label: 'Settings & 2FA' }
         ]
       }
@@ -68,7 +94,9 @@
         const linksHtml = visibleItems
           .map((item) => {
             const activeClass = current === item.href ? ' active' : '';
-            const badgeHtml = item.badgeId ? `<span class="nav-badge" id="${item.badgeId}" style="display:none;">!</span>` : '';
+            const badgeHtml = item.badgeId
+              ? `<span class="nav-badge" id="${item.badgeId}" style="display:none;">!</span>`
+              : '';
             return `<a href="${item.href}" class="nav-item${activeClass}"><i class="fas ${item.icon}" aria-hidden="true"></i><span>${escapeHTML(item.label)}</span>${badgeHtml}</a>`;
           })
           .join('');

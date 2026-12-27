@@ -92,6 +92,51 @@
           </div>
         </section>
 
+        <!-- Attendance vs. Marks Correlation Analytics (HoD Impact Insight) -->
+        <section class="filter-card" id="correlationAnalyticsSection" style="margin-bottom:24px;" aria-label="Attendance versus marks correlation analytics">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px;">
+            <div>
+              <h3 style="font-size:16px; font-weight:700;"><i class="fas fa-chart-scatter" style="color:var(--primary-500);" aria-hidden="true"></i> Attendance vs. Academic Marks Correlation</h3>
+              <p style="font-size:13px; color:var(--text-muted); margin:2px 0 0;">Pearson correlation (r), scatter plot of student attendance vs. weighted marks, and HoD attendance-impact insight</p>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span class="badge badge-info" id="corrPearsonBadge">Pearson r: --</span>
+              <span class="badge badge-success" id="corrImpactDeltaBadge">Impact: --</span>
+              <a href="marks.html" class="btn btn-secondary btn-sm"><i class="fas fa-marker" aria-hidden="true"></i> Open Marks Grid</a>
+            </div>
+          </div>
+
+          <div id="hodImpactInsightBanner" style="padding:12px 14px; border-radius:10px; background:var(--surface-subtle); border-left:4px solid var(--primary-500); font-size:13px; margin-bottom:16px;">
+            Computing HoD attendance-impact insight...
+          </div>
+
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap:20px;">
+            <div style="background:var(--surface-subtle); padding:16px; border-radius:10px;">
+              <h4 style="font-size:14px; font-weight:700; margin-bottom:10px;">Attendance % vs. Marks % Scatter Plot</h4>
+              <div style="height:240px; position:relative;"><canvas id="attendanceMarksScatterChart"></canvas></div>
+            </div>
+            <div style="background:var(--surface-subtle); padding:16px; border-radius:10px;">
+              <h4 style="font-size:14px; font-weight:700; margin-bottom:10px;">Subject-Wise Correlation Coefficients</h4>
+              <div class="table-responsive" tabindex="0">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Subject</th>
+                      <th style="text-align:center;">Sample</th>
+                      <th style="text-align:center;">Avg Att %</th>
+                      <th style="text-align:center;">Avg Marks %</th>
+                      <th style="text-align:center;">Pearson r</th>
+                    </tr>
+                  </thead>
+                  <tbody id="subjectCorrelationBody">
+                    <tr><td colspan="5" style="text-align:center; padding:18px;">Loading correlations...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <!-- AI Defaulter Prediction & Engagement Risk Table -->
         <div class="table-card" style="margin-bottom:24px;">
           <div class="table-card-header" style="flex-wrap:wrap; gap:12px;">

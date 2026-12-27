@@ -429,6 +429,51 @@ const OPERATION_OVERRIDES = {
   'GET /engagement/weekly-recap': {
     summary:
       'Get zero-PII weekly personal recap metrics (with optional in-app notification dispatch)'
+  },
+
+  // Marks, Assessments, Grade Scales, Correlation & CO/PO (NBA/NAAC)
+  'GET /marks/assessments': {
+    summary:
+      'List campus-scoped assessments (IA1, IA2, Assignment, Lab, Quiz) with lock & CO/PO metadata'
+  },
+  'POST /marks/assessments': {
+    summary: 'Create a new assessment with optional NBA/NAAC CO/PO mapping (Faculty/HoD/Admin)'
+  },
+  'GET /marks/assessments/{id}/grid': {
+    summary: 'Fetch keyboard-navigable marks entry grid for an assessment with section roster'
+  },
+  'PUT /marks/assessments/{id}/entries': {
+    summary:
+      'Bulk save or paste marks from Excel/CSV with <= maxMarks validation (blocked if HoD-locked)'
+  },
+  'POST /marks/assessments/{id}/lock': {
+    summary: 'HoD/Admin approval lock for an assessment; freezes marks and updates SemesterResults'
+  },
+  'POST /marks/assessments/{id}/unlock': {
+    summary: 'Admin-only emergency unlock of a previously locked assessment'
+  },
+  'GET /marks/grade-scale': {
+    summary: 'Get campus-configurable CBCS grade scale bands and pass threshold'
+  },
+  'PUT /marks/grade-scale': {
+    summary: 'Update campus grade scale bands and pass percentage (HoD/Admin)'
+  },
+  'GET /marks/student/me': {
+    summary:
+      'Get authenticated student marks per subject, class average, anonymized rank band (zero peer PII), and SGPA/CGPA'
+  },
+  'POST /marks/student/cgpa-simulate': {
+    summary: 'Interactive SGPA and cumulative CGPA calculator with prior semester credits'
+  },
+  'GET /marks/correlation': {
+    summary:
+      'Attendance vs. marks scatter dataset, subject-wise Pearson r correlation coefficients, and HoD attendance-impact insight'
+  },
+  'GET /marks/co-po': {
+    summary: 'Generate NBA/NAAC Course-Outcome (CO) and Program-Outcome (PO) attainment report'
+  },
+  'GET /marks/export/csv': {
+    summary: 'Export formula-injection-safe CSV for assessment marks or NBA/NAAC CO/PO attainment'
   }
 };
 
@@ -590,6 +635,11 @@ const buildOpenApiSpec = () => ({
       name: 'Student Engagement',
       description:
         'Streaks with leave freezes, rule-based badges, opt-in anonymized leaderboards, What-If Planner, personal goals, recovery plans, and weekly recap'
+    },
+    {
+      name: 'Marks & Assessments',
+      description:
+        'Faculty marks-entry grid, bulk Excel/CSV paste, HoD approval lock, campus grade scales, anonymized student rank bands, SGPA/CGPA calculator, attendance-vs-marks correlation analytics, and NBA/NAAC CO/PO mapping'
     }
   ],
   components: {

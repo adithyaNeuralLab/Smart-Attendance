@@ -6,8 +6,13 @@ const AttendanceRecord = require('../models/AttendanceRecord');
 const LeaveRequest = require('../models/LeaveRequest');
 const CounsellingNote = require('../models/CounsellingNote');
 const ArchivedRecord = require('../models/ArchivedRecord');
+const MarkEntry = require('../models/MarkEntry');
 const { calculatePercentage } = require('../utils/attendanceMath');
-const { predictStudentTrajectory, detectAttendanceAnomalies } = require('../utils/predictionEngine');
+const {
+  predictStudentTrajectory,
+  detectAttendanceAnomalies
+} = require('../utils/predictionEngine');
+const { computeAssessmentTrend } = require('../utils/marksMath');
 const { resolveEligibilityThreshold } = require('../services/eligibilityService');
 const { asCleanString, isValidObjectId } = require('../middleware/validate');
 const { recordAudit } = require('../utils/auditLogger');
@@ -22,13 +27,31 @@ exports.getAiPredictions = async (req, res, next) => {
 
     const students = await Student.find(filter).select('-passwordHash').sort({ usn: 1 });
     const studentIds = students.map((s) => s._id);
-    const records = await AttendanceRecord.find({ studentId: { $in: studentIds } }).sort({ date: 1 }).lean();
+    const [records, markEntries] = await Promise.all([
+      AttendanceRecord.find({ studentId: { $in: studentIds } })
+        .sort({ date: 1 })
+        .lean(),
+      MarkEntry.find({ studentId: { $in: studentIds } })
+        .populate('assessmentId', 'maxMarks dateString')
+        .sort({ createdAt: 1 })
+        .lean()
+    ]);
 
     const recordsByStudent = new Map();
     for (const r of records) {
       const k = String(r.studentId);
       if (!recordsByStudent.has(k)) recordsByStudent.set(k, []);
       recordsByStudent.get(k).push(r);
+    }
+
+    const marksByStudent = new Map();
+    for (const m of markEntries) {
+      if (!m.assessmentId) continue;
+      const k = String(m.studentId);
+      if (!marksByStudent.has(k)) marksByStudent.set(k, []);
+      const maxM = Math.max(1, Number(m.assessmentId.maxMarks) || 100);
+      const pct = m.absentFlag ? 0 : (Number(m.marks) / maxM) * 100;
+      marksByStudent.get(k).push({ percentage: pct, dateString: m.assessmentId.dateString || '' });
     }
 
     const predictions = [];
@@ -39,7 +62,17 @@ exports.getAiPredictions = async (req, res, next) => {
         semester: st.semester
       });
       const stRecords = recordsByStudent.get(String(st._id)) || [];
-      const pred = predictStudentTrajectory(stRecords, st.internalScore ?? 78, thresholdPct);
+      const stMarks = (marksByStudent.get(String(st._id)) || []).sort((a, b) =>
+        a.dateString.localeCompare(b.dateString)
+      );
+      const assessmentTrend = computeAssessmentTrend(stMarks);
+      const pred = predictStudentTrajectory(
+        stRecords,
+        st.internalScore ?? 78,
+        thresholdPct,
+        15,
+        assessmentTrend
+      );
 
       predictions.push({
         studentId: st._id,
@@ -150,9 +183,17 @@ exports.getEngagementRisk = async (req, res, next) => {
 
 exports.addCounsellingNote = async (req, res, next) => {
   try {
-    const { studentId, category = 'Counselling', notes, commitment = '', followUpDate = '' } = req.body;
+    const {
+      studentId,
+      category = 'Counselling',
+      notes,
+      commitment = '',
+      followUpDate = ''
+    } = req.body;
     if (!isValidObjectId(String(studentId)) || !notes || String(notes).trim().length < 4) {
-      return res.status(400).json({ success: false, message: 'Valid studentId and counselling notes are required.' });
+      return res
+        .status(400)
+        .json({ success: false, message: 'Valid studentId and counselling notes are required.' });
     }
 
     const note = await CounsellingNote.create({
@@ -174,7 +215,9 @@ exports.addCounsellingNote = async (req, res, next) => {
       details: `${req.user.name} logged ${category} note`
     });
 
-    res.status(201).json({ success: true, message: 'Counselling / feedback note recorded.', data: note });
+    res
+      .status(201)
+      .json({ success: true, message: 'Counselling / feedback note recorded.', data: note });
   } catch (err) {
     next(err);
   }
@@ -185,7 +228,9 @@ exports.getStudentCounsellingNotes = async (req, res, next) => {
     if (!isValidObjectId(req.params.studentId)) {
       return res.status(400).json({ success: false, message: 'Invalid studentId.' });
     }
-    const notes = await CounsellingNote.find({ studentId: req.params.studentId }).sort({ createdAt: -1 });
+    const notes = await CounsellingNote.find({ studentId: req.params.studentId }).sort({
+      createdAt: -1
+    });
     res.status(200).json({ success: true, data: notes });
   } catch (err) {
     next(err);
@@ -247,7 +292,8 @@ exports.getComparativeAnalytics = async (req, res, next) => {
     const subjSessionMap = new Map();
     for (const s of sessions) {
       const k = String(s.subjectId);
-      if (!subjSessionMap.has(k)) subjSessionMap.set(k, { sessions: 0, present: 0, absent: 0, leave: 0 });
+      if (!subjSessionMap.has(k))
+        subjSessionMap.set(k, { sessions: 0, present: 0, absent: 0, leave: 0 });
       const cur = subjSessionMap.get(k);
       cur.sessions++;
       cur.present += s.presentCount;
@@ -256,7 +302,12 @@ exports.getComparativeAnalytics = async (req, res, next) => {
     }
 
     const subjectWise = subjects.map((subj) => {
-      const m = subjSessionMap.get(String(subj._id)) || { sessions: 0, present: 0, absent: 0, leave: 0 };
+      const m = subjSessionMap.get(String(subj._id)) || {
+        sessions: 0,
+        present: 0,
+        absent: 0,
+        leave: 0
+      };
       return {
         subjectCode: subj.subjectCode,
         subjectName: subj.subjectName,
@@ -269,7 +320,13 @@ exports.getComparativeAnalytics = async (req, res, next) => {
 
     const facultyMap = new Map();
     for (const t of teachers) {
-      facultyMap.set(String(t._id), { name: t.name, department: t.department, sessions: 0, present: 0, absent: 0 });
+      facultyMap.set(String(t._id), {
+        name: t.name,
+        department: t.department,
+        sessions: 0,
+        present: 0,
+        absent: 0
+      });
     }
     for (const subj of subjects) {
       if (!subj.teacherId) continue;
@@ -320,8 +377,16 @@ exports.getHodPortalData = async (req, res, next) => {
       Student.find(deptFilter).select('-passwordHash').lean(),
       Teacher.find(deptFilter).lean(),
       Subject.find(deptFilter).populate('teacherId', 'name').lean(),
-      AttendanceSession.find(deptFilter).populate('subjectId', 'subjectCode subjectName').populate('markedBy', 'name').sort({ dateString: -1 }).limit(30).lean(),
-      LeaveRequest.find({ status: 'Pending' }).populate('studentId', 'name usn department semester section').sort({ createdAt: -1 }).lean()
+      AttendanceSession.find(deptFilter)
+        .populate('subjectId', 'subjectCode subjectName')
+        .populate('markedBy', 'name')
+        .sort({ dateString: -1 })
+        .limit(30)
+        .lean(),
+      LeaveRequest.find({ status: 'Pending' })
+        .populate('studentId', 'name usn department semester section')
+        .sort({ createdAt: -1 })
+        .lean()
     ]);
 
     const deptPendingLeaves = department
@@ -378,7 +443,11 @@ exports.getInstitutionalInsights = async (req, res, next) => {
     let criticalRisk = 0;
     let highRisk = 0;
     for (const st of students) {
-      const pred = predictStudentTrajectory(recMap.get(String(st._id)) || [], st.internalScore ?? 78, 75);
+      const pred = predictStudentTrajectory(
+        recMap.get(String(st._id)) || [],
+        st.internalScore ?? 78,
+        75
+      );
       if (pred.riskCategory === 'Critical Risk') criticalRisk++;
       else if (pred.riskCategory === 'High Risk') highRisk++;
     }
@@ -397,7 +466,9 @@ exports.getInstitutionalInsights = async (req, res, next) => {
         highRiskStudents: highRisk,
         pendingLeaves: leaves.filter((l) => l.status === 'Pending').length,
         approvedLeaves: leaves.filter((l) => l.status === 'Approved').length,
-        signedRegisters: sessions.filter((s) => s.signedByHod?.signedAt || s.signedByFaculty?.signedAt).length,
+        signedRegisters: sessions.filter(
+          (s) => s.signedByHod?.signedAt || s.signedByFaculty?.signedAt
+        ).length,
         anomaliesCount: detectedAnomalies.length
       },
       anomalies: detectedAnomalies.slice(0, 10)

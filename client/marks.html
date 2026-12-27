@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <script src="js/core/theme-init.js"></script>
+  <title>Marks, Assessments &amp; NBA/NAAC CO/PO | Smart Attendance</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎓</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <div class="app-container">
+    <aside class="sidebar" aria-label="Main navigation">
+      <div class="sidebar-header"><div class="sidebar-logo-icon" aria-hidden="true"><i class="fas fa-graduation-cap"></i></div><div class="sidebar-brand"><h1>Smart Attendance</h1><span>Ecosystem v3.0</span></div></div>
+      <nav class="sidebar-nav"></nav>
+      <div class="sidebar-footer">
+        <div class="user-profile-badge">
+          <div class="user-profile-meta"><div class="user-avatar">US</div><div class="user-info"><span class="user-name current-user-name">Faculty</span><span class="user-role current-user-role">Teacher</span></div></div>
+          <button type="button" class="logout-btn" id="sidebarLogoutBtn" title="Sign out" style="padding:6px 10px; font-size:12px;"><i class="fas fa-sign-out-alt" aria-hidden="true"></i></button>
+        </div>
+      </div>
+    </aside>
+
+    <div class="main-wrapper">
+      <header class="top-header">
+        <div class="header-left">
+          <button type="button" class="mobile-toggle" aria-label="Toggle navigation"><i class="fas fa-bars" aria-hidden="true"></i></button>
+          <div class="header-title-block">
+            <h2>Academic Marks, Assessments &amp; CO/PO Outcomes</h2>
+            <p>Keyboard-navigable marks grid, Excel/CSV bulk paste, HoD approval lock, campus grade scale &amp; NBA/NAAC CSV export</p>
+          </div>
+        </div>
+        <div class="header-right" style="display:flex; gap:8px; align-items:center;">
+          <button type="button" id="exportMarksCsvBtn" class="btn btn-secondary btn-sm"><i class="fas fa-file-csv" aria-hidden="true"></i> Export Marks CSV</button>
+          <button type="button" id="exportCoPoCsvBtn" class="btn btn-secondary btn-sm"><i class="fas fa-award" aria-hidden="true"></i> Export CO/PO CSV</button>
+          <button type="button" class="logout-btn" id="headerLogoutBtn"><i class="fas fa-sign-out-alt" aria-hidden="true"></i><span>Logout</span></button>
+        </div>
+      </header>
+
+      <main id="main-content" class="page-body">
+        <!-- Row 1: Create Assessment + Select/Lock Assessment -->
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap:20px; margin-bottom:24px;">
+          <section class="filter-card">
+            <h3 style="font-size:16px; font-weight:700; margin-bottom:10px;"><i class="fas fa-plus-circle" style="color:var(--primary-500);" aria-hidden="true"></i> Create Assessment</h3>
+            <form id="createAssessmentForm" style="display:flex; flex-direction:column; gap:10px;">
+              <div style="display:grid; grid-template-columns:2fr 1fr; gap:8px;">
+                <select id="assessSubjectSelect" class="form-control" required></select>
+                <select id="assessTypeSelect" class="form-control" required>
+                  <option value="IA1">IA1</option>
+                  <option value="IA2">IA2</option>
+                  <option value="Assignment">Assignment</option>
+                  <option value="Lab">Lab</option>
+                  <option value="Quiz">Quiz</option>
+                </select>
+              </div>
+              <input type="text" id="assessTitleInput" class="form-control" placeholder="Assessment Title (e.g. Internal Assessment 1)" required>
+              <div style="display:grid; grid-template-columns:1fr 1fr 1.2fr; gap:8px;">
+                <input type="number" id="assessMaxMarks" class="form-control" value="50" min="1" max="500" placeholder="Max Marks" required>
+                <input type="number" id="assessWeight" class="form-control" value="25" min="0" max="100" placeholder="Weight %" required>
+                <input type="date" id="assessDateInput" class="form-control" required>
+              </div>
+              <label style="display:flex; align-items:center; gap:8px; font-size:13px;">
+                <input type="checkbox" id="assessCoPoToggle"> Enable NBA/NAAC CO/PO Outcome Mapping
+              </label>
+              <div id="coPoFieldsBox" style="display:none; grid-template-columns:1fr 1fr 100px; gap:8px;">
+                <input type="text" id="assessCosInput" class="form-control" placeholder="COs (e.g. CO1,CO2)">
+                <input type="text" id="assessPosInput" class="form-control" placeholder="POs (e.g. PO1,PO2,PO3)">
+                <input type="number" id="assessTargetPct" class="form-control" value="60" min="0" max="100" title="Target Attainment %">
+              </div>
+              <button type="submit" class="btn btn-primary btn-sm">Create Assessment</button>
+            </form>
+          </section>
+
+          <section class="filter-card">
+            <h3 style="font-size:16px; font-weight:700; margin-bottom:10px;"><i class="fas fa-paste" style="color:var(--success-color);" aria-hidden="true"></i> Bulk Paste from Excel / CSV</h3>
+            <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:8px;">
+              Paste rows directly from Excel or CSV as <code>USN,Marks</code> (or tab-separated; use <code>AB</code> for absent). Values &gt; maxMarks are blocked automatically.
+            </p>
+            <textarea id="bulkPasteTextarea" class="form-control" rows="5" placeholder="1MS21CS001, 44&#10;1MS21CS002, 38&#10;1MS21CS003, AB" style="font-family:monospace; font-size:12px; margin-bottom:10px;"></textarea>
+            <div style="display:flex; gap:8px;">
+              <button type="button" id="applyBulkPasteBtn" class="btn btn-success btn-sm"><i class="fas fa-table" aria-hidden="true"></i> Apply Paste to Grid</button>
+              <button type="button" id="clearPasteBtn" class="btn btn-secondary btn-sm">Clear</button>
+            </div>
+          </section>
+        </div>
+
+        <!-- Row 2: Keyboard-Navigable Marks Entry Grid -->
+        <section class="table-card" style="margin-bottom:24px;">
+          <div class="table-card-header" style="flex-wrap:wrap; gap:10px;">
+            <div class="table-card-title"><i class="fas fa-pen-to-square" style="color:var(--primary-500);" aria-hidden="true"></i><span>Marks Entry Grid</span> <span class="badge badge-info" id="gridLockBadge">Select Assessment</span></div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+              <select id="activeAssessmentSelect" class="form-control" style="min-width:240px; padding:4px 10px;" aria-label="Select assessment"></select>
+              <button type="button" id="saveMarksGridBtn" class="btn btn-primary btn-sm"><i class="fas fa-save" aria-hidden="true"></i> Save Marks</button>
+              <button type="button" id="lockAssessmentBtn" class="btn btn-warning btn-sm" style="display:none;"><i class="fas fa-lock" aria-hidden="true"></i> HoD Approve &amp; Lock</button>
+            </div>
+          </div>
+          <div style="padding:8px 16px; font-size:12px; color:var(--text-muted); border-bottom:1px solid var(--border-color);">
+            Keyboard tip: Use <strong>Arrow Up / Down</strong> or <strong>Enter</strong> to jump swiftly between student score fields.
+          </div>
+          <div class="table-responsive" tabindex="0">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>USN</th>
+                  <th>Student Name</th>
+                  <th id="gridMarksColHeader">Marks</th>
+                  <th>Absent</th>
+                  <th>Remarks</th>
+                </tr>
+              </thead>
+              <tbody id="marksGridBody">
+                <tr><td colspan="5" style="text-align:center; padding:18px; color:var(--text-muted);">Select an assessment to load the marks entry grid.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Row 3: NBA/NAAC CO/PO Attainment & Campus Grade Scale -->
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap:20px;">
+          <section class="table-card">
+            <div class="table-card-header">
+              <div class="table-card-title"><i class="fas fa-award" style="color:var(--success-color);" aria-hidden="true"></i><span>CO / PO Attainment (NBA / NAAC)</span></div>
+            </div>
+            <div class="table-responsive" tabindex="0">
+              <table class="data-table">
+                <thead><tr><th>Assessment</th><th>CO / PO</th><th>Attained %</th><th>NBA Level</th></tr></thead>
+                <tbody id="coPoTableBody"><tr><td colspan="4" style="text-align:center; padding:18px;">Loading CO/PO report...</td></tr></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="table-card">
+            <div class="table-card-header">
+              <div class="table-card-title"><i class="fas fa-scale-balanced" style="color:var(--primary-500);" aria-hidden="true"></i><span id="gradeScaleTitle">Campus Grade Scale</span></div>
+            </div>
+            <div class="table-responsive" tabindex="0">
+              <table class="data-table">
+                <thead><tr><th>Grade</th><th>Min %</th><th>Grade Point</th><th>Standing</th></tr></thead>
+                <tbody id="gradeScaleBody"><tr><td colspan="4" style="text-align:center; padding:18px;">Loading grade scale...</td></tr></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" role="region" aria-label="Notifications"></div>
+  <script src="js/core/utils.js"></script>
+  <script src="js/core/theme.js"></script>
+  <script src="js/core/toast.js"></script>
+  <script src="js/core/api.js"></script>
+  <script src="js/core/nav.js"></script>
+  <script src="js/core/auth.js"></script>
+  <script src="js/pages/marks.js"></script>
+</body>
+</html>

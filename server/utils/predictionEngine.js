@@ -1,10 +1,20 @@
-const { calculatePercentage, calculateEligibilityAdvice, calculateConsecutiveAbsences } = require('./attendanceMath');
+const {
+  calculatePercentage,
+  calculateEligibilityAdvice,
+  calculateConsecutiveAbsences
+} = require('./attendanceMath');
 
 /**
  * AI-Powered Attendance Prediction, Engagement Risk & Anomaly Pattern Engine
  */
 
-function predictStudentTrajectory(recordsAsc = [], internalScore = 78, thresholdPct = 75, remainingClassesEstimate = 15) {
+function predictStudentTrajectory(
+  recordsAsc = [],
+  internalScore = 78,
+  thresholdPct = 75,
+  remainingClassesEstimate = 15,
+  assessmentTrend = null
+) {
   let present = 0;
   let absent = 0;
   let leave = 0;
@@ -22,7 +32,8 @@ function predictStudentTrajectory(recordsAsc = [], internalScore = 78, threshold
   const eligibleRecs = recordsAsc.filter((r) => r.status === 'Present' || r.status === 'Absent');
   const recentWindow = eligibleRecs.slice(-6);
   const recentPresent = recentWindow.filter((r) => r.status === 'Present').length;
-  const recentRate = recentWindow.length > 0 ? recentPresent / recentWindow.length : currentPct / 100;
+  const recentRate =
+    recentWindow.length > 0 ? recentPresent / recentWindow.length : currentPct / 100;
 
   // Weighted rate: 60% recent momentum + 40% historical baseline
   const baselineRate = eligible > 0 ? present / eligible : 0.85;
@@ -51,7 +62,19 @@ function predictStudentTrajectory(recordsAsc = [], internalScore = 78, threshold
   riskScore += Math.min(18, consecutiveAbsences * 5);
   if (internalScore < 60) riskScore += 15;
   else if (internalScore < 72) riskScore += 7;
-  riskScore = Math.min(100, Math.round(riskScore));
+
+  // Factor latest assessment score trend (Improving / Declining) into risk score
+  const normalizedTrend =
+    assessmentTrend && assessmentTrend.direction
+      ? assessmentTrend
+      : { direction: 'Stable', deltaPct: 0, latestScorePct: null };
+  if (normalizedTrend.direction === 'Declining') {
+    riskScore += Math.abs(Number(normalizedTrend.deltaPct) || 0) >= 12 ? 12 : 8;
+  } else if (normalizedTrend.direction === 'Improving' && riskScore > 0) {
+    riskScore = Math.max(0, riskScore - 5);
+  }
+
+  riskScore = Math.min(100, Math.max(0, Math.round(riskScore)));
 
   let riskCategory = 'Low Risk';
   if (riskScore >= 65) riskCategory = 'Critical Risk';
@@ -63,23 +86,44 @@ function predictStudentTrajectory(recordsAsc = [], internalScore = 78, threshold
   if (currentPct < thresholdPct) {
     recommendations.push(advice.adviceText);
   } else if (projectedFinalPercentage < thresholdPct) {
-    recommendations.push('Recent attendance velocity is dropping; maintain regular attendance to avoid slipping below threshold.');
+    recommendations.push(
+      'Recent attendance velocity is dropping; maintain regular attendance to avoid slipping below threshold.'
+    );
   } else {
     recommendations.push(advice.adviceText);
   }
 
   if (consecutiveAbsences >= 2) {
-    recommendations.push(`Detected ${consecutiveAbsences} consecutive absences; schedule faculty/proctor check-in.`);
+    recommendations.push(
+      `Detected ${consecutiveAbsences} consecutive absences; schedule faculty/proctor check-in.`
+    );
   }
   if (internalScore < 65) {
-    recommendations.push(`Internal assessment score (${internalScore}%) indicates academic risk; combine attendance recovery with mentoring.`);
+    recommendations.push(
+      `Internal assessment score (${internalScore}%) indicates academic risk; combine attendance recovery with mentoring.`
+    );
+  }
+  if (normalizedTrend.direction === 'Declining') {
+    recommendations.push(
+      `Assessment marks are declining (${normalizedTrend.deltaPct}% vs prior average); prioritize tutoring & attendance.`
+    );
+  } else if (normalizedTrend.direction === 'Improving') {
+    recommendations.push(
+      `Assessment marks are improving (+${normalizedTrend.deltaPct}% vs prior average); keep up the positive momentum.`
+    );
   }
 
   return {
     currentPercentage: currentPct,
     recentWindowPercentage: Number((recentRate * 100).toFixed(1)),
     projectedEndPercentage: projectedFinalPercentage,
-    trendDirection: recentRate + 0.03 < baselineRate ? 'Declining' : recentRate - 0.03 > baselineRate ? 'Improving' : 'Stable',
+    trendDirection:
+      recentRate + 0.03 < baselineRate
+        ? 'Declining'
+        : recentRate - 0.03 > baselineRate
+          ? 'Improving'
+          : 'Stable',
+    assessmentTrend: normalizedTrend,
     consecutiveAbsences,
     internalScore,
     riskScore,
@@ -155,7 +199,8 @@ function detectAttendanceAnomalies({ students, records, sessions }) {
   // 2. Irregular session marking (> 48 hours after session date) & bulk edit spikes
   for (const sess of sessions) {
     if (sess.date && sess.createdAt) {
-      const diffHours = (new Date(sess.createdAt).getTime() - new Date(sess.date).getTime()) / 3600000;
+      const diffHours =
+        (new Date(sess.createdAt).getTime() - new Date(sess.date).getTime()) / 3600000;
       if (diffHours > 48) {
         anomalies.push({
           type: 'Late / Irregular Session Marking',
@@ -168,7 +213,9 @@ function detectAttendanceAnomalies({ students, records, sessions }) {
   }
 
   // 3. Suspicious modification count
-  const modifiedRecords = records.filter((r) => Array.isArray(r.changeHistory) && r.changeHistory.length >= 2);
+  const modifiedRecords = records.filter(
+    (r) => Array.isArray(r.changeHistory) && r.changeHistory.length >= 2
+  );
   if (modifiedRecords.length > 0) {
     anomalies.push({
       type: 'Multiple Status Revisions',

@@ -3,6 +3,7 @@
 let allPredictions = [];
 let deptChartInstance = null;
 let subjectChartInstance = null;
+let scatterChartInstance = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
   const user = requireAuth();
@@ -30,7 +31,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   await Promise.all([
     loadInstitutionalOverview(),
     loadAiPredictions(),
-    loadComparative()
+    loadComparative(),
+    loadCorrelationAnalytics()
   ]);
 });
 
@@ -40,7 +42,8 @@ async function loadInstitutionalOverview() {
     const ov = res.overview || {};
     document.getElementById('insOverallPct').textContent = `${ov.overallAttendancePct ?? 0}%`;
     document.getElementById('insTotalSessions').textContent = ov.totalSessions ?? 0;
-    document.getElementById('insAtRiskCount').textContent = (ov.criticalRiskStudents || 0) + (ov.highRiskStudents || 0);
+    document.getElementById('insAtRiskCount').textContent =
+      (ov.criticalRiskStudents || 0) + (ov.highRiskStudents || 0);
     document.getElementById('insCriticalCount').textContent = ov.criticalRiskStudents ?? 0;
     document.getElementById('insAnomalyCount').textContent = ov.anomaliesCount ?? 0;
     document.getElementById('insSignedCount').textContent = ov.signedRegisters ?? 0;
@@ -56,7 +59,8 @@ async function loadAiPredictions() {
   try {
     const res = await apiFetch('/insights/ai-predictions');
     allPredictions = res.data || [];
-    document.getElementById('insPredictedDefaulters').textContent = res.summary?.predictedDefaulters ?? 0;
+    document.getElementById('insPredictedDefaulters').textContent =
+      res.summary?.predictedDefaulters ?? 0;
     renderPredictionsTable();
   } catch (err) {
     showToast('Error', err.message, 'error');
@@ -76,7 +80,8 @@ function renderPredictionsTable() {
   });
 
   if (filtered.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:24px; color:var(--text-muted);">No students match the selected filters.</td></tr>';
+    tbody.innerHTML =
+      '<tr><td colspan="8" style="text-align:center; padding:24px; color:var(--text-muted);">No students match the selected filters.</td></tr>';
     return;
   }
 
@@ -87,7 +92,10 @@ function renderPredictionsTable() {
       else if (p.riskCategory === 'High Risk') badge = 'badge-warning';
       else if (p.riskCategory === 'Watchlist') badge = 'badge-info';
 
-      const recs = (p.recommendations || []).slice(0, 2).map((r) => `<li>${escapeHTML(r)}</li>`).join('');
+      const recs = (p.recommendations || [])
+        .slice(0, 2)
+        .map((r) => `<li>${escapeHTML(r)}</li>`)
+        .join('');
       return `
         <tr>
           <td>
@@ -96,7 +104,7 @@ function renderPredictionsTable() {
           </td>
           <td><strong>${p.currentPercentage}%</strong><br><small style="color:var(--text-muted);">Min ${p.thresholdPercentage}%</small></td>
           <td><strong style="color:${p.willMeetThreshold ? 'var(--success-color)' : 'var(--danger-color)'};">${p.projectedEndPercentage}%</strong><br><small style="color:var(--text-muted);">${escapeHTML(p.trendDirection)}</small></td>
-          <td>${p.internalScore}%</td>
+          <td>${p.internalScore}%${p.assessmentTrend && p.assessmentTrend.direction && p.assessmentTrend.direction !== 'Stable' ? `<br><small style="color:${p.assessmentTrend.direction === 'Declining' ? 'var(--danger-color)' : 'var(--success-color)'}; font-weight:600;">${escapeHTML(p.assessmentTrend.direction)} (${p.assessmentTrend.deltaPct >= 0 ? '+' : ''}${Number(p.assessmentTrend.deltaPct)}%)</small>` : ''}</td>
           <td>${p.consecutiveAbsences}</td>
           <td><span class="badge ${badge}">${escapeHTML(p.riskCategory)} (${p.riskScore})</span></td>
           <td><ul style="margin:0; padding-left:16px; font-size:12px; color:var(--text-muted);">${recs}</ul></td>
@@ -115,7 +123,8 @@ function renderAnomalies(anomalies) {
   const tbody = document.getElementById('anomaliesTableBody');
   if (!tbody) return;
   if (!anomalies.length) {
-    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:20px; color:var(--text-muted);">No unusual attendance patterns detected.</td></tr>';
+    tbody.innerHTML =
+      '<tr><td colspan="4" style="text-align:center; padding:20px; color:var(--text-muted);">No unusual attendance patterns detected.</td></tr>';
     return;
   }
   tbody.innerHTML = anomalies
@@ -159,7 +168,14 @@ function renderCharts(byDept, bySubject) {
       type: 'bar',
       data: {
         labels: byDept.map((d) => d.label),
-        datasets: [{ label: 'Attendance %', data: byDept.map((d) => d.percentage), backgroundColor: '#4f46e5', borderRadius: 6 }]
+        datasets: [
+          {
+            label: 'Attendance %',
+            data: byDept.map((d) => d.percentage),
+            backgroundColor: '#4f46e5',
+            borderRadius: 6
+          }
+        ]
       },
       options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 100 } } }
     });
@@ -173,7 +189,14 @@ function renderCharts(byDept, bySubject) {
       type: 'bar',
       data: {
         labels: topSubjects.map((s) => s.subjectCode),
-        datasets: [{ label: 'Subject Avg %', data: topSubjects.map((s) => s.percentage), backgroundColor: '#10b981', borderRadius: 6 }]
+        datasets: [
+          {
+            label: 'Subject Avg %',
+            data: topSubjects.map((s) => s.percentage),
+            backgroundColor: '#10b981',
+            borderRadius: 6
+          }
+        ]
       },
       options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 100 } } }
     });
@@ -184,15 +207,29 @@ function renderFacultyAndYoY(byFaculty, yoy) {
   const tbody = document.getElementById('facultyYoYBody');
   if (!tbody) return;
   const rows = [
-    ...byFaculty.map((f) => ({ label: f.name, sub: f.department, count: `${f.sessions} sessions`, pct: `${f.percentage}%` })),
-    ...yoy.map((y) => ({ label: `YoY Archive ${y.academicYear} (S${y.semester})`, sub: y.department, count: `${y.totalStudents} students`, pct: `${y.averagePercentage}%` }))
+    ...byFaculty.map((f) => ({
+      label: f.name,
+      sub: f.department,
+      count: `${f.sessions} sessions`,
+      pct: `${f.percentage}%`
+    })),
+    ...yoy.map((y) => ({
+      label: `YoY Archive ${y.academicYear} (S${y.semester})`,
+      sub: y.department,
+      count: `${y.totalStudents} students`,
+      pct: `${y.averagePercentage}%`
+    }))
   ];
   if (!rows.length) {
-    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:20px; color:var(--text-muted);">No faculty or historical archive data yet.</td></tr>';
+    tbody.innerHTML =
+      '<tr><td colspan="4" style="text-align:center; padding:20px; color:var(--text-muted);">No faculty or historical archive data yet.</td></tr>';
     return;
   }
   tbody.innerHTML = rows
-    .map((r) => `<tr><td><strong>${escapeHTML(r.label)}</strong></td><td>${escapeHTML(r.sub)}</td><td>${escapeHTML(r.count)}</td><td><span class="badge badge-info">${escapeHTML(r.pct)}</span></td></tr>`)
+    .map(
+      (r) =>
+        `<tr><td><strong>${escapeHTML(r.label)}</strong></td><td>${escapeHTML(r.sub)}</td><td>${escapeHTML(r.count)}</td><td><span class="badge badge-info">${escapeHTML(r.pct)}</span></td></tr>`
+    )
     .join('');
 }
 
@@ -229,10 +266,34 @@ function exportPredictionsCsv() {
     showToast('Info', 'No prediction records to export', 'info');
     return;
   }
-  const headers = ['USN', 'Name', 'Department', 'Semester', 'Section', 'CurrentPct', 'ProjectedPct', 'InternalScore', 'RiskScore', 'RiskCategory'];
+  const headers = [
+    'USN',
+    'Name',
+    'Department',
+    'Semester',
+    'Section',
+    'CurrentPct',
+    'ProjectedPct',
+    'InternalScore',
+    'RiskScore',
+    'RiskCategory'
+  ];
   const lines = [headers.join(',')];
   for (const p of allPredictions) {
-    lines.push([p.usn, `"${String(p.name).replace(/"/g, '""')}"`, `"${p.department}"`, p.semester, p.section, p.currentPercentage, p.projectedEndPercentage, p.internalScore, p.riskScore, `"${p.riskCategory}"`].join(','));
+    lines.push(
+      [
+        p.usn,
+        `"${String(p.name).replace(/"/g, '""')}"`,
+        `"${p.department}"`,
+        p.semester,
+        p.section,
+        p.currentPercentage,
+        p.projectedEndPercentage,
+        p.internalScore,
+        p.riskScore,
+        `"${p.riskCategory}"`
+      ].join(',')
+    );
   }
   const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
   const a = document.createElement('a');
@@ -241,4 +302,124 @@ function exportPredictionsCsv() {
   document.body.appendChild(a);
   a.click();
   a.remove();
+}
+
+async function loadCorrelationAnalytics() {
+  const banner = document.getElementById('hodImpactInsightBanner');
+  const tbody = document.getElementById('subjectCorrelationBody');
+  try {
+    const res = await apiFetch('/marks/correlation');
+    const data = res.data || {};
+
+    const rBadge = document.getElementById('corrPearsonBadge');
+    const deltaBadge = document.getElementById('corrImpactDeltaBadge');
+    if (rBadge)
+      rBadge.textContent = `Pearson r: ${Number(data.overallCorrelationR || 0).toFixed(3)}`;
+    if (deltaBadge) {
+      deltaBadge.textContent =
+        data.impactDeltaPct !== null && data.impactDeltaPct !== undefined
+          ? `>=75% Impact: ${data.impactDeltaPct >= 0 ? '+' : ''}${data.impactDeltaPct}%`
+          : `Sample: ${Number(data.sampleSize || 0)}`;
+    }
+    if (banner) {
+      banner.textContent =
+        data.hodImpactInsight || 'No paired attendance and marks data available yet.';
+    }
+
+    renderScatterChart(data.scatterPoints || []);
+    renderSubjectCorrelationTable(tbody, data.subjectCorrelations || []);
+  } catch (err) {
+    if (banner) banner.textContent = `Could not load correlation analytics: ${err.message}`;
+    if (tbody)
+      tbody.innerHTML =
+        '<tr><td colspan="5" style="text-align:center; padding:18px; color:var(--text-muted);">Unavailable</td></tr>';
+  }
+}
+
+function renderScatterChart(points) {
+  const canvas = document.getElementById('attendanceMarksScatterChart');
+  if (!canvas || typeof window.Chart !== 'function') return;
+  if (scatterChartInstance) scatterChartInstance.destroy();
+
+  const above75 = points
+    .filter((p) => p.attendancePct >= 75)
+    .map((p) => ({ x: p.attendancePct, y: p.marksPct, label: `${p.usn} (${p.name})` }));
+  const below75 = points
+    .filter((p) => p.attendancePct < 75)
+    .map((p) => ({ x: p.attendancePct, y: p.marksPct, label: `${p.usn} (${p.name})` }));
+
+  scatterChartInstance = new window.Chart(canvas.getContext('2d'), {
+    type: 'scatter',
+    data: {
+      datasets: [
+        {
+          label: 'Attendance >= 75%',
+          data: above75,
+          backgroundColor: 'rgba(16, 185, 129, 0.78)',
+          pointRadius: 5
+        },
+        {
+          label: 'Attendance < 75%',
+          data: below75,
+          backgroundColor: 'rgba(239, 68, 68, 0.78)',
+          pointRadius: 5
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        tooltip: {
+          callbacks: {
+            label: (ctx) => {
+              const raw = ctx.raw || {};
+              return ` ${raw.label || 'Student'}: Attendance ${raw.x}%, Marks ${raw.y}%`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          title: { display: true, text: 'Attendance %' },
+          min: 0,
+          max: 100
+        },
+        y: {
+          title: { display: true, text: 'Weighted Marks %' },
+          min: 0,
+          max: 100
+        }
+      }
+    }
+  });
+}
+
+function renderSubjectCorrelationTable(tbody, rows) {
+  if (!tbody) return;
+  if (!rows.length) {
+    tbody.innerHTML =
+      '<tr><td colspan="5" style="text-align:center; padding:18px; color:var(--text-muted);">No subject-level correlation pairs yet.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = rows
+    .map((row) => {
+      const rVal = Number(row.correlationR || 0);
+      const badgeClass =
+        rVal >= 0.5 ? 'badge-success' : rVal >= 0.2 ? 'badge-info' : 'badge-warning';
+      return `
+        <tr>
+          <td>
+            <strong style="font-family:monospace; color:var(--primary-500);">${escapeHTML(row.subjectCode)}</strong>
+            <div style="font-size:11.5px; color:var(--text-muted);">${escapeHTML(row.subjectName)}</div>
+          </td>
+          <td style="text-align:center;">${Number(row.sampleSize)}</td>
+          <td style="text-align:center;">${Number(row.avgAttendancePct).toFixed(1)}%</td>
+          <td style="text-align:center;">${Number(row.avgMarksPct).toFixed(1)}%</td>
+          <td style="text-align:center;"><span class="badge ${badgeClass}">${rVal.toFixed(3)}</span></td>
+        </tr>
+      `;
+    })
+    .join('');
 }

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'smart-attendance-v3.5-shell';
+const CACHE_NAME = 'smart-attendance-v3.6-shell';
 const SHELL_ASSETS = [
   '/login.html',
   '/student-login.html',
@@ -6,6 +6,7 @@ const SHELL_ASSETS = [
   '/parent-login.html',
   '/dashboard.html',
   '/attendance.html',
+  '/marks.html',
   '/face-kiosk.html',
   '/privacy.html',
   '/planner.html',
@@ -32,7 +33,8 @@ const SHELL_ASSETS = [
   '/js/core/face-engine.js',
   '/js/pages/face-kiosk.js',
   '/js/pages/privacy.js',
-  '/js/pages/planner.js'
+  '/js/pages/planner.js',
+  '/js/pages/marks.js'
 ];
 
 self.addEventListener('install', (event) => {
@@ -44,9 +46,11 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      )
   );
   self.clients.claim();
 });
@@ -61,7 +65,10 @@ self.addEventListener('fetch', (event) => {
       .then((resp) => {
         if (resp && resp.status === 200 && url.origin === self.location.origin) {
           const clone = resp.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(() => {});
+          caches
+            .open(CACHE_NAME)
+            .then((cache) => cache.put(event.request, clone))
+            .catch(() => {});
         }
         return resp;
       })

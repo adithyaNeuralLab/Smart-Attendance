@@ -244,6 +244,70 @@
         </div>
       </div>
 
+      <!-- Student Academic Marks, Anonymized Rank Band & SGPA/CGPA Calculator -->
+      <section class="table-card" id="studentMarksPanel" style="margin-top: 24px;" aria-label="Academic marks and GPA">
+        <div class="table-card-header" style="flex-wrap:wrap; gap:12px;">
+          <div class="table-card-title">
+            <i class="fas fa-award" style="color:var(--primary-500);" aria-hidden="true"></i>
+            <span>Academic Marks, Anonymized Rank Band &amp; SGPA / CGPA</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <span class="badge badge-info" id="studentGradeScaleBadge">CBCS Grade Scale</span>
+            <span class="badge badge-success" id="studentSgpaBadge">SGPA: --</span>
+            <span class="badge badge-primary" id="studentCgpaBadge">CGPA: --</span>
+          </div>
+        </div>
+
+        <div class="table-responsive" tabindex="0" role="region" aria-label="Subject marks and anonymized class standing">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Subject</th>
+                <th>Assessments</th>
+                <th style="text-align:center;">Weighted %</th>
+                <th style="text-align:center;">Grade</th>
+                <th style="text-align:center;">Class Avg</th>
+                <th style="text-align:center;">Anonymized Rank Band</th>
+              </tr>
+            </thead>
+            <tbody id="studentMarksTableBody">
+              <tr class="table-loading-row">
+                <td colspan="6"><span class="spinner"></span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div style="padding:16px 20px; border-top:1px solid var(--border-color); background:var(--surface-subtle);">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <div>
+              <strong style="font-size:14px;"><i class="fas fa-calculator" style="color:var(--primary-500);" aria-hidden="true"></i> Interactive SGPA / CGPA What-If Calculator</strong>
+              <p style="font-size:12px; color:var(--text-muted); margin:2px 0 0;">Adjust target percentages per subject or prior CGPA credits to forecast your semester SGPA and cumulative CGPA. Other students' identities are never shown.</p>
+            </div>
+            <button type="button" id="runCgpaSimBtn" class="btn btn-primary btn-sm">
+              <i class="fas fa-play" aria-hidden="true"></i> Calculate SGPA / CGPA
+            </button>
+          </div>
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:10px; margin-bottom:10px;">
+            <div class="form-group" style="margin:0;">
+              <label for="simPriorCgpa" style="font-size:12px;">Prior Semesters CGPA</label>
+              <input type="number" id="simPriorCgpa" class="form-control" min="0" max="10" step="0.01" placeholder="e.g. 8.40">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="simPriorCredits" style="font-size:12px;">Prior Completed Credits</label>
+              <input type="number" id="simPriorCredits" class="form-control" min="0" max="240" step="1" placeholder="e.g. 80">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label style="font-size:12px;">Simulated Result</label>
+              <div id="cgpaSimResultBox" style="padding:8px 10px; border-radius:8px; background:var(--surface-card); border:1px solid var(--border-color); font-size:12.5px; font-weight:600;">
+                Click Calculate to simulate
+              </div>
+            </div>
+          </div>
+          <div id="cgpaSimSubjectsContainer" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:8px;"></div>
+        </div>
+      </section>
+
       <!-- Leave Requests History -->
       <div class="table-card" style="margin-top: 24px;">
         <div class="table-card-header">

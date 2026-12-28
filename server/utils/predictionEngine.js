@@ -5,7 +5,7 @@ const {
 } = require('./attendanceMath');
 
 /**
- * AI-Powered Attendance Prediction, Engagement Risk & Anomaly Pattern Engine
+ * AI-Powered Attendance Prediction, Explainable SHAP-Like Risk & Anomaly Pattern Engine
  */
 
 function predictStudentTrajectory(
@@ -49,32 +49,101 @@ function predictStudentTrajectory(
   const descRecords = [...recordsAsc].reverse();
   const consecutiveAbsences = calculateConsecutiveAbsences(descRecords);
 
-  // Risk score (0 = safe, 100 = critical)
-  let riskScore = 0;
+  // Explainable SHAP-like additive risk decomposition (0 = safe, 100 = critical)
+  const baseRisk = 0;
+  const rawFactors = [];
+
   if (currentPct < thresholdPct) {
-    riskScore += Math.min(55, (thresholdPct - currentPct) * 2.1);
+    const gap = Number((thresholdPct - currentPct).toFixed(1));
+    const pts = Math.round(Math.min(55, gap * 2.1));
+    rawFactors.push({
+      factor: 'attendance_below_threshold',
+      delta: pts,
+      value: currentPct,
+      label: `+${pts} risk: Attendance ${currentPct}% is ${gap}% below ${thresholdPct}% threshold`
+    });
   } else if (currentPct < thresholdPct + 7) {
-    riskScore += 18;
+    rawFactors.push({
+      factor: 'thin_attendance_buffer',
+      delta: 18,
+      value: currentPct,
+      label: `+18 risk: Attendance ${currentPct}% is within 7% of ${thresholdPct}% threshold`
+    });
   }
+
   if (projectedFinalPercentage < thresholdPct) {
-    riskScore += 20;
+    rawFactors.push({
+      factor: 'projected_defaulter_trajectory',
+      delta: 20,
+      value: projectedFinalPercentage,
+      label: `+20 risk: Projected end-of-term ${projectedFinalPercentage}% falls below ${thresholdPct}%`
+    });
   }
-  riskScore += Math.min(18, consecutiveAbsences * 5);
-  if (internalScore < 60) riskScore += 15;
-  else if (internalScore < 72) riskScore += 7;
+
+  if (consecutiveAbsences > 0) {
+    const streakPts = Math.min(18, consecutiveAbsences * 5);
+    rawFactors.push({
+      factor: 'consecutive_absences',
+      delta: streakPts,
+      value: consecutiveAbsences,
+      label: `+${streakPts} risk: ${consecutiveAbsences} consecutive absence${consecutiveAbsences === 1 ? '' : 's'}`
+    });
+  }
+
+  if (internalScore < 60) {
+    rawFactors.push({
+      factor: 'low_internal_marks',
+      delta: 15,
+      value: internalScore,
+      label: `+15 risk: Low internal assessment score (${internalScore}%)`
+    });
+  } else if (internalScore < 72) {
+    rawFactors.push({
+      factor: 'moderate_internal_marks',
+      delta: 7,
+      value: internalScore,
+      label: `+7 risk: Below-average internal assessment score (${internalScore}%)`
+    });
+  }
 
   // Factor latest assessment score trend (Improving / Declining) into risk score
   const normalizedTrend =
     assessmentTrend && assessmentTrend.direction
       ? assessmentTrend
       : { direction: 'Stable', deltaPct: 0, latestScorePct: null };
+
+  const preTrendSum = rawFactors.reduce((acc, f) => acc + f.delta, baseRisk);
   if (normalizedTrend.direction === 'Declining') {
-    riskScore += Math.abs(Number(normalizedTrend.deltaPct) || 0) >= 12 ? 12 : 8;
-  } else if (normalizedTrend.direction === 'Improving' && riskScore > 0) {
-    riskScore = Math.max(0, riskScore - 5);
+    const trendPts = Math.abs(Number(normalizedTrend.deltaPct) || 0) >= 12 ? 12 : 8;
+    rawFactors.push({
+      factor: 'declining_assessment_trend',
+      delta: trendPts,
+      value: normalizedTrend.deltaPct,
+      label: `+${trendPts} risk: Declining assessment trend (${normalizedTrend.deltaPct}% vs prior avg)`
+    });
+  } else if (normalizedTrend.direction === 'Improving' && preTrendSum > 0) {
+    const credit = -Math.min(5, preTrendSum);
+    rawFactors.push({
+      factor: 'improving_assessment_trend',
+      delta: credit,
+      value: normalizedTrend.deltaPct,
+      label: `${credit} risk: Improving assessment trend (+${normalizedTrend.deltaPct}% vs prior avg)`
+    });
   }
 
-  riskScore = Math.min(100, Math.max(0, Math.round(riskScore)));
+  const unclampedRisk = rawFactors.reduce((acc, f) => acc + f.delta, baseRisk);
+  const riskScore = Math.min(100, Math.max(0, Math.round(unclampedRisk)));
+
+  // Sort contributing factors by largest absolute contribution first (SHAP waterfall order)
+  const contributingFactors = [...rawFactors].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+  if (unclampedRisk > 100) {
+    contributingFactors.push({
+      factor: 'cap_adjustment',
+      delta: 100 - unclampedRisk,
+      value: 100,
+      label: `${100 - unclampedRisk} cap: Score bounded at maximum 100`
+    });
+  }
 
   let riskCategory = 'Low Risk';
   if (riskScore >= 65) riskCategory = 'Critical Risk';
@@ -126,11 +195,14 @@ function predictStudentTrajectory(
     assessmentTrend: normalizedTrend,
     consecutiveAbsences,
     internalScore,
+    baseRisk,
     riskScore,
     riskCategory,
+    contributingFactors,
     willMeetThreshold: projectedFinalPercentage >= thresholdPct,
     recommendations,
-    eligibilityAdvice: advice
+    eligibilityAdvice: advice,
+    leaveCount: leave
   };
 }
 

@@ -23,6 +23,7 @@ const fraudRoutes = require('./fraudRoutes');
 const biometricRoutes = require('./biometricRoutes');
 const engagementRoutes = require('./engagementRoutes');
 const marksRoutes = require('./marksRoutes');
+const aiRoutes = require('./aiRoutes');
 const { registerAllJobProcessors } = require('../services/jobProcessors');
 
 registerAllJobProcessors();
@@ -49,7 +50,8 @@ const ROUTE_MOUNTS = [
   { prefix: '/fraud', router: fraudRoutes, tag: 'Anti-Proxy & Fraud' },
   { prefix: '/biometric', router: biometricRoutes, tag: 'On-Device Biometrics' },
   { prefix: '/engagement', router: engagementRoutes, tag: 'Student Engagement' },
-  { prefix: '/marks', router: marksRoutes, tag: 'Marks & Assessments' }
+  { prefix: '/marks', router: marksRoutes, tag: 'Marks & Assessments' },
+  { prefix: '/ai', router: aiRoutes, tag: 'AI Assistant & Model Lab' }
 ];
 
 const createApiRouter = () => {

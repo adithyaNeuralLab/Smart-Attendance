@@ -37,9 +37,13 @@ const Assessment = require('../models/Assessment');
 const MarkEntry = require('../models/MarkEntry');
 const GradeScale = require('../models/GradeScale');
 const SemesterResult = require('../models/SemesterResult');
+const ArchivedRecord = require('../models/ArchivedRecord');
+const MlModelVersion = require('../models/MlModelVersion');
+const AiPolicySettings = require('../models/AiPolicySettings');
 const { DEFAULT_SCHEDULES } = require('../services/cronScheduler');
 const { DEFAULT_BADGE_DEFINITIONS } = require('../utils/engagementMath');
 const { DEFAULT_GRADE_BANDS } = require('../models/GradeScale');
+const { trainLogisticRegression } = require('../utils/logisticRegression');
 
 const seedData = async (shouldDisconnect = true) => {
   try {
@@ -82,7 +86,10 @@ const seedData = async (shouldDisconnect = true) => {
       Assessment.deleteMany({}),
       MarkEntry.deleteMany({}),
       GradeScale.deleteMany({}),
-      SemesterResult.deleteMany({})
+      SemesterResult.deleteMany({}),
+      ArchivedRecord.deleteMany({}),
+      MlModelVersion.deleteMany({}),
+      AiPolicySettings.deleteMany({})
     ]);
 
     // 0. Create Main Campus & Default Eligibility Rule
@@ -964,6 +971,140 @@ const seedData = async (shouldDisconnect = true) => {
         };
       })
     );
+
+    // 9. Seed Archived Semesters (ML Training Data), Initial Logistic Regression Model & AI Policy
+    console.log('[Seed] Creating Archived Semesters, Logistic Regression Model & AI Policy...');
+    const buildArchiveTranscripts = (offsetPct = 0) =>
+      studentDocs.map((st, idx) => {
+        const basePct =
+          st.targetTier === 'high'
+            ? 91 + (idx % 6)
+            : st.targetTier === 'medium'
+              ? 78 + (idx % 9)
+              : st.targetTier === 'low'
+                ? 62 + (idx % 9)
+                : 44 + (idx % 12);
+        const pct = Math.max(25, Math.min(99, basePct + offsetPct));
+        const recentPct = Math.max(
+          20,
+          Math.min(
+            100,
+            pct + (st.targetTier === 'critical' ? -8 : st.targetTier === 'high' ? 2 : -2)
+          )
+        );
+        const consec =
+          st.targetTier === 'critical'
+            ? 4 + (idx % 2)
+            : st.targetTier === 'low'
+              ? 2 + (idx % 2)
+              : st.targetTier === 'medium'
+                ? idx % 2
+                : 0;
+        const delta =
+          st.targetTier === 'critical'
+            ? -14
+            : st.targetTier === 'low'
+              ? -6
+              : st.targetTier === 'high'
+                ? 6
+                : 1;
+        const isDefaulter = pct < 75;
+        return {
+          usn: st.usn,
+          name: st.name,
+          section: st.section,
+          totalEligible: 40,
+          present: Math.round((pct / 100) * 40),
+          absent: 40 - Math.round((pct / 100) * 40),
+          leave: 2,
+          percentage: pct,
+          status: isDefaulter ? 'Low Attendance' : 'Eligible',
+          internalScore: st.internalScore,
+          recentWindowPercentage: recentPct,
+          consecutiveAbsences: consec,
+          assessmentDeltaPct: delta,
+          thresholdPercentage: 75,
+          finalDefaulter: isDefaulter
+        };
+      });
+
+    const sem3Transcripts = buildArchiveTranscripts(-2);
+    const sem4Transcripts = buildArchiveTranscripts(1);
+
+    const summarizeArchive = (list) => ({
+      totalStudents: list.length,
+      averagePercentage: Number(
+        (list.reduce((s, r) => s + r.percentage, 0) / Math.max(1, list.length)).toFixed(1)
+      ),
+      eligibleCount: list.filter((r) => !r.finalDefaulter).length,
+      defaultersCount: list.filter((r) => r.finalDefaulter).length
+    });
+
+    await ArchivedRecord.insertMany([
+      {
+        campusId: mainCampus._id,
+        academicYear: '2024-2025',
+        department: 'Computer Science & Engineering',
+        semester: 3,
+        archivedBy: adminUser._id,
+        archivedByName: adminUser.name,
+        summaryStats: summarizeArchive(sem3Transcripts),
+        studentTranscripts: sem3Transcripts
+      },
+      {
+        campusId: mainCampus._id,
+        academicYear: '2025-2026',
+        department: 'Computer Science & Engineering',
+        semester: 4,
+        archivedBy: adminUser._id,
+        archivedByName: adminUser.name,
+        summaryStats: summarizeArchive(sem4Transcripts),
+        studentTranscripts: sem4Transcripts
+      }
+    ]);
+
+    const initialSamples = [...sem3Transcripts, ...sem4Transcripts].map((t) => ({
+      currentPercentage: t.percentage,
+      recentWindowPercentage: t.recentWindowPercentage,
+      consecutiveAbsences: t.consecutiveAbsences,
+      internalScore: t.internalScore,
+      assessmentDeltaPct: t.assessmentDeltaPct,
+      thresholdPercentage: t.thresholdPercentage,
+      label: t.finalDefaulter ? 1 : 0
+    }));
+    const trainedInitial = trainLogisticRegression(initialSamples, {
+      learningRate: 0.15,
+      epochs: 400,
+      l2Lambda: 0.05
+    });
+
+    await MlModelVersion.create({
+      campusId: mainCampus._id,
+      version: 'lr-v1.1',
+      algorithm: 'logistic-regression',
+      featureNames: trainedInitial.featureNames,
+      weights: trainedInitial.weights,
+      bias: trainedInitial.bias,
+      scaler: trainedInitial.scaler,
+      hyperparameters: trainedInitial.hyperparameters,
+      trainingSampleCount: trainedInitial.trainingSampleCount,
+      validationSampleCount: trainedInitial.validationSampleCount,
+      archiveSourceCount: 2,
+      metrics: trainedInitial.metrics,
+      ruleBasedComparison: trainedInitial.ruleBasedComparison,
+      featureImportance: trainedInitial.featureImportance,
+      isActive: true,
+      trainedBy: adminUser._id,
+      trainedByName: adminUser.name,
+      notes: 'Baseline Logistic Regression trained on Sem 3 & Sem 4 archives'
+    });
+
+    await AiPolicySettings.create({
+      campusId: mainCampus._id,
+      allowExternalPii: false,
+      assistantEnabled: true,
+      updatedBy: adminUser._id
+    });
 
     await AuditLog.create({
       actorId: adminUser._id,

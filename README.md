@@ -105,6 +105,14 @@ flowchart LR
 - **Marks-Aware AI Risk Prediction (`predictionEngine.js`)**: Automatically computes each student's chronological **assessment trend** (`Improving` / `Declining` / `Stable`) and adjusts AI dropout/defaulter risk scores and recommendations accordingly.
 - **NBA/NAAC CO/PO Mapping & Formula-Safe CSV Exports**: Optional Course-Outcome (`CO1`–`CO6`) and Program-Outcome (`PO1`–`PO12`) toggle per assessment with attainment level reporting (Level 0–3) and formula-injection-safe CSV downloads (`GET /api/v1/marks/export/csv` & `?type=copo`).
 
+### 13. Next-Gen AI Layer: Tool-Calling Assistant, Explainable Risk & Model Lab (`ai-assistant.js`, `model-lab.html`, `insights.html`, `hod-portal.html`)
+- **Natural-Language Chat Widget on All Portals (`js/core/ai-assistant.js`)**: Automatically mounted across Admin, HoD, Faculty, Coordinator, Staff, Student, and Parent portals. Powered by a pluggable LLM provider (`LLM_PROVIDER=mock|openai|gemini`, `LLM_API_KEY`, `LLM_MODEL`) with a deterministic **offline `mock` provider** enabled by default.
+- **Zero Raw DB Access — Strict Role/Campus Tool Calling**: Every query executes strictly through role-allow-listed tools (`calculate_subject_skip_margin`, `get_my_attendance_summary`, `get_my_marks_and_gpa`, `get_ward_summary`, `list_low_attendance_students`, `get_student_risk_profile`, `get_attendance_marks_correlation`, `draft_student_counselling`, `generate_weekly_hod_brief`) scoped to the caller's `role`, `department`, and `campusId`.
+- **Prompt-Injection Defence & External-LLM PII Redaction (`aiGuardrails.js`)**: Treats both user prompts and stored text (leave reasons, counselling notes) as untrusted data; strips instruction-override and tool-spoofing directives; enforces dedicated rate limiting (`AI_RATE_LIMIT_MAX`); logs every query, denied tool, and blocked injection to `AuditLog`; and automatically redacts PII (names, USNs, emails, phones) before calling external LLM providers unless Admin explicitly opts in (`LLM_ALLOW_EXTERNAL_PII` / `AiPolicySettings`).
+- **Explainable SHAP-Like Predictions (`predictionEngine.js`)**: Every risk score includes an additive breakdown of top contributing factors (e.g., `+18 risk: 4 consecutive absences`, `+12 risk: Declining assessment trend`) displayed in `insights.html` and `student-dashboard.html`.
+- **Pure-JS Logistic Regression & Admin Model Lab (`logisticRegression.js`, `model-lab.html`)**: Trains L2-regularized Logistic Regression classifiers on archived semesters (`ArchivedRecord`), persists versioned weights and exact validation metrics (`Precision`, `Recall`, `F1`, `AUC-ROC`, `Accuracy`, `Brier Score`) in `MlModelVersion`, and benchmarks them side-by-side against the rule-based engine with one-click version activation.
+- **Auto-Generated Narrative Summaries**: One-click **Weekly HoD Narrative Brief** (`hod-portal.html`, `GET /api/v1/ai/summaries/hod-weekly`) and editable **Per-Student AI Counselling Draft** (`Auto-Draft with AI` inside `insights.html`, `POST /api/v1/ai/summaries/counselling-draft`).
+
 ---
 
 ## Security & Vulnerability Hardening
@@ -132,12 +140,12 @@ smart-attendance-system/
 ├── server/
 │   ├── config/                    # env.js, db.js, openapi.js (OpenAPI 3.0.3 spec)
 │   ├── middleware/                # security.js, validate.js, authMiddleware.js, idempotency.js, requestLogger.js, errorHandler.js
-│   ├── services/                  # jobQueue.js (BullMQ/in-process), jobProcessors.js, cronScheduler.js, cacheService.js, badgeService.js, eligibilityService.js, notificationService.js
-│   ├── utils/                     # AppError, logger (pino), fraudEngine, faceEmbedding, engagementMath, marksMath, attendanceMath, predictionEngine, cryptoSecurity, geoUtils, eventBus, csvExporter, auditLogger
-│   ├── models/                    # 36 Mongoose models (User, Student, Campus, Assessment, MarkEntry, GradeScale, SemesterResult, Badge, StudentBadge, StudentGoal, FaceEmbedding, LivenessChallenge, FraudAlert, FraudSettings, JobRun, CronSchedule, IdempotencyRecord, etc.)
-│   ├── controllers/               # auth, attendance, attendanceMode, biometric, fraud, engagement, marks, timetable, insights, governance, leave, parent, notification, system, job, student, teacher, subject, analytics, report, audit
+│   ├── services/                  # jobQueue.js (BullMQ/in-process), jobProcessors.js, cronScheduler.js, cacheService.js, aiAssistantService.js, aiGuardrails.js, badgeService.js, eligibilityService.js, notificationService.js
+│   ├── utils/                     # AppError, logger (pino), fraudEngine, faceEmbedding, engagementMath, marksMath, logisticRegression, attendanceMath, predictionEngine, cryptoSecurity, geoUtils, eventBus, csvExporter, auditLogger
+│   ├── models/                    # 38 Mongoose models (User, Student, Campus, MlModelVersion, AiPolicySettings, Assessment, MarkEntry, GradeScale, SemesterResult, Badge, StudentBadge, StudentGoal, FaceEmbedding, LivenessChallenge, FraudAlert, FraudSettings, JobRun, CronSchedule, IdempotencyRecord, etc.)
+│   ├── controllers/               # auth, attendance, attendanceMode, biometric, fraud, engagement, marks, ai, timetable, insights, governance, leave, parent, notification, system, job, student, teacher, subject, analytics, report, audit
 │   ├── routes/                    # apiV1Router.js + modular Express routers mounted under /api/v1 and /api
-│   ├── scripts/seed.js            # Repeatable demo dataset + default grade scale, assessments, marks, badges, cron schedules & fraud policy seeder
+│   ├── scripts/seed.js            # Repeatable demo dataset + archived semesters, baseline ML model, grade scale, assessments, marks, badges, cron schedules & fraud policy seeder
 │   ├── app.js
 │   └── server.js
 ├── tests/
@@ -150,7 +158,8 @@ smart-attendance-system/
 │   ├── anti_proxy_fraud.test.js   # 5 fraud signals unit tests, rotating HMAC QR, proximity challenge, device binding approvals & E2E 3-student proxy alert tests
 │   ├── biometric_face.test.js     # Zero-raw-image guard, per-student AES-256-GCM embeddings, consent/revocation deletion, single-use expiring liveness, Kiosk 1:N + offline sync tests
 │   ├── engagement_planner.test.js # What-If projection math, recovery plan holidays, streaks/freezes, 5 badge rules, opt-in anonymized leaderboard privacy & zero-PII recap tests
-│   └── marks_assessments.test.js  # Grade scale edge cases, SGPA/CGPA, marks lock (423), RBAC & peer privacy, correlation Pearson r, AI assessment trend & CSV formula safety tests
+│   ├── marks_assessments.test.js  # Grade scale edge cases, SGPA/CGPA, marks lock (423), RBAC & peer privacy, correlation Pearson r, AI assessment trend & CSV formula safety tests
+│   └── ai_layer.test.js           # Tool-call RBAC authorization, prompt-injection & PII redaction, offline mock LLM, SHAP-like risk breakdown, Logistic Regression AUC/metrics & Model Lab tests
 ├── .github/workflows/ci.yml       # GitHub Actions CI (install, lint, test, npm audit --audit-level=high)
 ├── Dockerfile                     # Multi-stage non-root production container
 ├── docker-compose.yml             # App + MongoDB 7 + persistent volumes + healthchecks
@@ -266,7 +275,7 @@ npm audit --audit-level=high
 
 ## Automated Testing & Security Verification
 
-Run all 62 automated unit, API, security, v3.0.0 ecosystem, engineering foundation, async jobs/cache/idempotency, anti-proxy fraud, on-device biometric, student engagement/planner, and academic marks/correlation tests:
+Run all 68 automated unit, API, security, v3.0.0 ecosystem, engineering foundation, async jobs/cache/idempotency, anti-proxy fraud, on-device biometric, student engagement/planner, academic marks/correlation, and AI assistant/Model Lab tests:
 ```powershell
 npm test
 ```

@@ -168,7 +168,7 @@
                   <th>Projected %</th>
                   <th>Internal Score</th>
                   <th>Consecutive Abs.</th>
-                  <th>Risk Score</th>
+                  <th>Risk Score &amp; Explainability</th>
                   <th>AI Recommendations</th>
                   <th style="text-align:right;">Counselling</th>
                 </tr>
@@ -213,7 +213,12 @@
     <form id="counsellingForm">
       <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
         <input type="hidden" id="counStudentId">
-        <div id="counStudentBanner" style="padding:10px 12px; background:var(--surface-subtle); border-radius:8px; font-weight:600; font-size:13px;"></div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <div id="counStudentBanner" style="flex:1; padding:10px 12px; background:var(--surface-subtle); border-radius:8px; font-weight:600; font-size:13px;"></div>
+          <button type="button" id="aiDraftCounsellingBtn" class="btn btn-secondary btn-sm">
+            <i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> Auto-Draft with AI
+          </button>
+        </div>
         <div class="form-group">
           <label for="counCategory">Intervention Category</label>
           <select id="counCategory" class="form-control">

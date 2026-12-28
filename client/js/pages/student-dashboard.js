@@ -415,7 +415,14 @@ function renderPredictionAndBalances(student, analytics) {
     riskBadge.textContent = pred.riskCategory || 'Low Risk';
     riskBadge.className = `badge ${pred.riskCategory === 'Critical Risk' ? 'badge-danger' : pred.riskCategory === 'High Risk' ? 'badge-warning' : 'badge-success'}`;
     const recs = (pred.recommendations || []).map((r) => `<li>${escapeHTML(r)}</li>`).join('');
-    details.innerHTML = `Projected end-of-term: <strong>${pred.projectedEndPercentage ?? analytics.overallPercentage}%</strong> (Threshold: ${analytics.thresholdPercentage ?? 75}%)<ul style="margin:6px 0 0; padding-left:16px; color:var(--text-muted); font-size:12px;">${recs}</ul>`;
+    const factors = (pred.contributingFactors || [])
+      .slice(0, 3)
+      .map(
+        (f) =>
+          `<span class="badge ${f.delta >= 0 ? 'badge-warning' : 'badge-success'}" style="margin:2px 4px 2px 0;">${escapeHTML(f.label)}</span>`
+      )
+      .join('');
+    details.innerHTML = `Projected end-of-term: <strong>${pred.projectedEndPercentage ?? analytics.overallPercentage}%</strong> (Threshold: ${analytics.thresholdPercentage ?? 75}%)${factors ? `<div style="margin-top:6px;">${factors}</div>` : ''}<ul style="margin:6px 0 0; padding-left:16px; color:var(--text-muted); font-size:12px;">${recs}</ul>`;
   }
 
   const lb = student.leaveBalances || { medical: 10, academic: 8, duty: 10, personal: 5 };

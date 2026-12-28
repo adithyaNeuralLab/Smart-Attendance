@@ -15,6 +15,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('predRiskFilter')?.addEventListener('change', renderPredictionsTable);
   document.getElementById('exportInsightsCsvBtn')?.addEventListener('click', exportPredictionsCsv);
   document.getElementById('counsellingForm')?.addEventListener('submit', submitCounsellingNote);
+  document
+    .getElementById('aiDraftCounsellingBtn')
+    ?.addEventListener('click', handleAiDraftCounselling);
 
   document.getElementById('predictionsTableBody')?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-counsel-id]');
@@ -96,6 +99,17 @@ function renderPredictionsTable() {
         .slice(0, 2)
         .map((r) => `<li>${escapeHTML(r)}</li>`)
         .join('');
+      const factorsHtml = (p.contributingFactors || [])
+        .slice(0, 3)
+        .map(
+          (f) =>
+            `<div style="font-size:11px; color:${f.delta >= 0 ? 'var(--danger-color)' : 'var(--success-color)'};">${escapeHTML(f.label)}</div>`
+        )
+        .join('');
+      const mlBadge =
+        p.mlDefaulterProbability !== null && p.mlDefaulterProbability !== undefined
+          ? `<div style="margin-top:4px;"><span class="badge badge-neutral" title="Logistic Regression ${escapeHTML(p.mlModelVersion || '')}">ML P(defaulter): ${Math.round(Number(p.mlDefaulterProbability) * 100)}%</span></div>`
+          : '';
       return `
         <tr>
           <td>
@@ -106,7 +120,11 @@ function renderPredictionsTable() {
           <td><strong style="color:${p.willMeetThreshold ? 'var(--success-color)' : 'var(--danger-color)'};">${p.projectedEndPercentage}%</strong><br><small style="color:var(--text-muted);">${escapeHTML(p.trendDirection)}</small></td>
           <td>${p.internalScore}%${p.assessmentTrend && p.assessmentTrend.direction && p.assessmentTrend.direction !== 'Stable' ? `<br><small style="color:${p.assessmentTrend.direction === 'Declining' ? 'var(--danger-color)' : 'var(--success-color)'}; font-weight:600;">${escapeHTML(p.assessmentTrend.direction)} (${p.assessmentTrend.deltaPct >= 0 ? '+' : ''}${Number(p.assessmentTrend.deltaPct)}%)</small>` : ''}</td>
           <td>${p.consecutiveAbsences}</td>
-          <td><span class="badge ${badge}">${escapeHTML(p.riskCategory)} (${p.riskScore})</span></td>
+          <td>
+            <span class="badge ${badge}">${escapeHTML(p.riskCategory)} (${p.riskScore})</span>
+            ${mlBadge}
+            ${factorsHtml ? `<div style="margin-top:4px;">${factorsHtml}</div>` : ''}
+          </td>
           <td><ul style="margin:0; padding-left:16px; font-size:12px; color:var(--text-muted);">${recs}</ul></td>
           <td style="text-align:right;">
             <button type="button" class="btn btn-secondary btn-sm" data-counsel-id="${escapeHTML(p.studentId)}" data-counsel-name="${escapeHTML(p.name)} (${escapeHTML(p.usn)})">
@@ -239,6 +257,31 @@ function openCounsellingModal(studentId, bannerText) {
   document.getElementById('counNotes').value = '';
   document.getElementById('counCommitment').value = '';
   openDialog('counsellingDialog');
+}
+
+async function handleAiDraftCounselling() {
+  const studentId = document.getElementById('counStudentId')?.value;
+  if (!studentId) return;
+  const btn = document.getElementById('aiDraftCounsellingBtn');
+  if (btn) btn.disabled = true;
+  try {
+    const res = await apiFetch('/ai/summaries/counselling-draft', {
+      method: 'POST',
+      body: { studentId }
+    });
+    const draft = res.data?.editableDraft;
+    if (draft) {
+      document.getElementById('counCategory').value = draft.category || 'Counselling';
+      document.getElementById('counNotes').value = draft.notes || '';
+      document.getElementById('counCommitment').value = draft.commitment || '';
+      if (draft.followUpDate) document.getElementById('counFollowUp').value = draft.followUpDate;
+      showToast('AI Draft Ready', 'Review and edit the counselling draft before saving.', 'info');
+    }
+  } catch (err) {
+    showToast('Draft Error', err.message, 'error');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 
 async function submitCounsellingNote(e) {

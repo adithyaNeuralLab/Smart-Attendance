@@ -474,6 +474,40 @@ const OPERATION_OVERRIDES = {
   },
   'GET /marks/export/csv': {
     summary: 'Export formula-injection-safe CSV for assessment marks or NBA/NAAC CO/PO attainment'
+  },
+
+  // AI Assistant, Narrative Summaries & Logistic Regression Model Lab
+  'GET /ai/assistant/tools': {
+    summary: 'List role-allow-listed AI tools, quick prompts, and active LLM provider metadata'
+  },
+  'POST /ai/assistant/chat': {
+    summary:
+      'Natural-language tool-calling AI assistant with strict RBAC/campus scoping, prompt-injection defence, rate limiting, and audit logging'
+  },
+  'GET /ai/summaries/hod-weekly': {
+    summary: 'Generate structured Weekly HoD Narrative Brief for department oversight (HoD/Admin)'
+  },
+  'POST /ai/summaries/counselling-draft': {
+    summary:
+      'Generate an editable per-student AI counselling suggestion draft with untrusted-text sanitization (Faculty/HoD/Admin)'
+  },
+  'GET /ai/model-lab/models': {
+    summary:
+      'List trained Logistic Regression model versions, metrics, and rule-based comparison (Admin)'
+  },
+  'POST /ai/model-lab/train': {
+    summary:
+      'Train a new Logistic Regression defaulter classifier on archived semesters and compare Precision/Recall/F1/AUC against the rule-based engine (Admin)'
+  },
+  'POST /ai/model-lab/models/{id}/activate': {
+    summary:
+      'Activate a trained Logistic Regression model version for live prediction scoring (Admin)'
+  },
+  'GET /ai/policy': {
+    summary: 'Get campus AI governance settings including external-LLM PII redaction policy (Admin)'
+  },
+  'PUT /ai/policy': {
+    summary: 'Update campus AI governance settings (allowExternalPii, assistantEnabled) (Admin)'
   }
 };
 
@@ -640,6 +674,11 @@ const buildOpenApiSpec = () => ({
       name: 'Marks & Assessments',
       description:
         'Faculty marks-entry grid, bulk Excel/CSV paste, HoD approval lock, campus grade scales, anonymized student rank bands, SGPA/CGPA calculator, attendance-vs-marks correlation analytics, and NBA/NAAC CO/PO mapping'
+    },
+    {
+      name: 'AI Assistant & Model Lab',
+      description:
+        'Pluggable tool-calling natural-language assistant with prompt-injection defence, SHAP-like explainable risk factors, pure-JS Logistic Regression Model Lab, and auto-generated HoD/counselling narrative summaries'
     }
   ],
   components: {

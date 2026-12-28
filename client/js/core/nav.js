@@ -45,6 +45,12 @@
         items: [
           { href: 'insights.html', icon: 'fa-brain', label: 'AI & Institutional Insights' },
           {
+            href: 'model-lab.html',
+            icon: 'fa-flask',
+            label: 'AI Model Lab',
+            adminOnly: true
+          },
+          {
             href: 'hod-portal.html',
             icon: 'fa-building-columns',
             label: 'HoD Portal',

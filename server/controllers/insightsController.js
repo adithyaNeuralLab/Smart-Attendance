@@ -7,11 +7,13 @@ const LeaveRequest = require('../models/LeaveRequest');
 const CounsellingNote = require('../models/CounsellingNote');
 const ArchivedRecord = require('../models/ArchivedRecord');
 const MarkEntry = require('../models/MarkEntry');
+const MlModelVersion = require('../models/MlModelVersion');
 const { calculatePercentage } = require('../utils/attendanceMath');
 const {
   predictStudentTrajectory,
   detectAttendanceAnomalies
 } = require('../utils/predictionEngine');
+const { predictDefaulterProbability } = require('../utils/logisticRegression');
 const { computeAssessmentTrend } = require('../utils/marksMath');
 const { resolveEligibilityThreshold } = require('../services/eligibilityService');
 const { asCleanString, isValidObjectId } = require('../middleware/validate');
@@ -27,14 +29,18 @@ exports.getAiPredictions = async (req, res, next) => {
 
     const students = await Student.find(filter).select('-passwordHash').sort({ usn: 1 });
     const studentIds = students.map((s) => s._id);
-    const [records, markEntries] = await Promise.all([
+    const activeModelFilter = req.user?.campusId
+      ? { isActive: true, $or: [{ campusId: req.user.campusId }, { campusId: null }] }
+      : { isActive: true };
+    const [records, markEntries, activeMlModel] = await Promise.all([
       AttendanceRecord.find({ studentId: { $in: studentIds } })
         .sort({ date: 1 })
         .lean(),
       MarkEntry.find({ studentId: { $in: studentIds } })
         .populate('assessmentId', 'maxMarks dateString')
         .sort({ createdAt: 1 })
-        .lean()
+        .lean(),
+      MlModelVersion.findOne(activeModelFilter).sort({ createdAt: -1 }).lean()
     ]);
 
     const recordsByStudent = new Map();
@@ -74,6 +80,20 @@ exports.getAiPredictions = async (req, res, next) => {
         assessmentTrend
       );
 
+      const mlDefaulterProbability = activeMlModel
+        ? predictDefaulterProbability(
+            {
+              currentPercentage: pred.currentPercentage,
+              recentWindowPercentage: pred.recentWindowPercentage,
+              consecutiveAbsences: pred.consecutiveAbsences,
+              internalScore: pred.internalScore,
+              assessmentDeltaPct: pred.assessmentTrend?.deltaPct || 0,
+              thresholdPercentage: thresholdPct
+            },
+            activeMlModel
+          )
+        : null;
+
       predictions.push({
         studentId: st._id,
         usn: st.usn,
@@ -82,6 +102,8 @@ exports.getAiPredictions = async (req, res, next) => {
         semester: st.semester,
         section: st.section,
         thresholdPercentage: thresholdPct,
+        mlModelVersion: activeMlModel ? activeMlModel.version : null,
+        mlDefaulterProbability,
         ...pred
       });
     }

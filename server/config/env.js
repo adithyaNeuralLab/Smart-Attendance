@@ -20,17 +20,18 @@ if (!jwtSecret) {
   }
   jwtSecret = crypto.randomBytes(48).toString('hex');
   if (NODE_ENV !== 'test') {
-    console.warn('[Security] JWT_SECRET not set in .env; generated ephemeral runtime secret for this session.');
+    console.warn(
+      '[Security] JWT_SECRET not set in .env; generated ephemeral runtime secret for this session.'
+    );
   }
 }
 
-const defaultOrigins = [
-  `http://localhost:${PORT}`,
-  `http://127.0.0.1:${PORT}`
-];
+const defaultOrigins = [`http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`];
 
 const corsOrigins = process.env.CORS_ORIGINS
-  ? process.env.CORS_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean)
+  ? process.env.CORS_ORIGINS.split(',')
+      .map((o) => o.trim())
+      .filter(Boolean)
   : defaultOrigins;
 
 const parseBoolean = (val, defaultValue) => {
@@ -68,14 +69,41 @@ module.exports = {
   IDEMPOTENCY_TTL_HOURS: Math.max(1, Number(process.env.IDEMPOTENCY_TTL_HOURS) || 24),
 
   // Anti-Proxy Attendance & Fraud Detection
-  FRAUD_ALERT_THRESHOLD: Math.min(95, Math.max(10, Number(process.env.FRAUD_ALERT_THRESHOLD) || 40)),
-  FRAUD_QR_ROTATION_SECONDS: Math.min(30, Math.max(15, Number(process.env.FRAUD_QR_ROTATION_SECONDS) || 20)),
-  FRAUD_PROXIMITY_CODE_TTL_SECONDS: Math.min(180, Math.max(15, Number(process.env.FRAUD_PROXIMITY_CODE_TTL_SECONDS) || 60)),
+  FRAUD_ALERT_THRESHOLD: Math.min(
+    95,
+    Math.max(10, Number(process.env.FRAUD_ALERT_THRESHOLD) || 40)
+  ),
+  FRAUD_QR_ROTATION_SECONDS: Math.min(
+    30,
+    Math.max(15, Number(process.env.FRAUD_QR_ROTATION_SECONDS) || 20)
+  ),
+  FRAUD_PROXIMITY_CODE_TTL_SECONDS: Math.min(
+    180,
+    Math.max(15, Number(process.env.FRAUD_PROXIMITY_CODE_TTL_SECONDS) || 60)
+  ),
   ENABLE_DEVICE_BINDING: parseBoolean(process.env.ENABLE_DEVICE_BINDING, true),
 
   // On-Device Face Biometric Matching & Liveness
   BIOMETRIC_KEY: process.env.BIOMETRIC_KEY || '',
-  FACE_MATCH_DEFAULT_THRESHOLD: Math.min(98, Math.max(50, Number(process.env.FACE_MATCH_DEFAULT_THRESHOLD) || 80)),
-  FACE_REVIEW_DEFAULT_THRESHOLD: Math.min(95, Math.max(30, Number(process.env.FACE_REVIEW_DEFAULT_THRESHOLD) || 60)),
-  LIVENESS_CHALLENGE_TTL_SEC: Math.min(300, Math.max(15, Number(process.env.LIVENESS_CHALLENGE_TTL_SEC) || 90))
+  FACE_MATCH_DEFAULT_THRESHOLD: Math.min(
+    98,
+    Math.max(50, Number(process.env.FACE_MATCH_DEFAULT_THRESHOLD) || 80)
+  ),
+  FACE_REVIEW_DEFAULT_THRESHOLD: Math.min(
+    95,
+    Math.max(30, Number(process.env.FACE_REVIEW_DEFAULT_THRESHOLD) || 60)
+  ),
+  LIVENESS_CHALLENGE_TTL_SEC: Math.min(
+    300,
+    Math.max(15, Number(process.env.LIVENESS_CHALLENGE_TTL_SEC) || 90)
+  ),
+
+  // AI Assistant, Pluggable LLM Provider & Model Lab
+  LLM_PROVIDER: String(process.env.LLM_PROVIDER || 'mock')
+    .trim()
+    .toLowerCase(),
+  LLM_API_KEY: process.env.LLM_API_KEY || '',
+  LLM_MODEL: process.env.LLM_MODEL || '',
+  LLM_ALLOW_EXTERNAL_PII: parseBoolean(process.env.LLM_ALLOW_EXTERNAL_PII, false),
+  AI_RATE_LIMIT_MAX: Math.max(5, Number(process.env.AI_RATE_LIMIT_MAX) || 30)
 };

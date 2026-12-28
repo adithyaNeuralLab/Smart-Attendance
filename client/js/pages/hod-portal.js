@@ -11,13 +11,30 @@ document.addEventListener('DOMContentLoaded', async () => {
     deptSelect.disabled = true;
   }
 
-  deptSelect?.addEventListener('change', loadHodDashboard);
+  deptSelect?.addEventListener('change', () => {
+    loadHodDashboard();
+    loadWeeklyHodBrief();
+  });
+
+  document.getElementById('refreshHodBriefBtn')?.addEventListener('click', loadWeeklyHodBrief);
+  document.getElementById('copyHodBriefBtn')?.addEventListener('click', async () => {
+    const text = document.getElementById('hodWeeklyBriefBody')?.textContent || '';
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast('Copied', 'Weekly HoD Brief copied to clipboard.', 'success');
+    } catch (_err) {
+      showToast('Copy Unavailable', 'Select and copy the brief text manually.', 'info');
+    }
+  });
 
   document.getElementById('hodUnsignedBody')?.addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-sign-session]');
     if (!btn) return;
     try {
-      const res = await apiFetch(`/attendance-modes/sessions/${btn.dataset.signSession}/sign`, { method: 'POST', body: {} });
+      const res = await apiFetch(`/attendance-modes/sessions/${btn.dataset.signSession}/sign`, {
+        method: 'POST',
+        body: {}
+      });
       showToast('Signed', res.message || 'Register countersigned', 'success');
       await loadHodDashboard();
     } catch (err) {
@@ -41,15 +58,32 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  await loadHodDashboard();
+  await Promise.all([loadHodDashboard(), loadWeeklyHodBrief()]);
 });
+
+async function loadWeeklyHodBrief() {
+  const box = document.getElementById('hodWeeklyBriefBody');
+  if (!box) return;
+  try {
+    const dept = document.getElementById('hodDeptSelect')?.value || '';
+    const res = await apiFetch(
+      `/ai/summaries/hod-weekly${dept ? `?department=${encodeURIComponent(dept)}` : ''}`
+    );
+    box.textContent = res.data?.narrative || 'No brief available.';
+  } catch (err) {
+    box.textContent = `Could not generate brief: ${err.message}`;
+  }
+}
 
 async function loadHodDashboard() {
   try {
     const dept = document.getElementById('hodDeptSelect')?.value || '';
-    const res = await apiFetch(`/insights/hod-portal${dept ? `?department=${encodeURIComponent(dept)}` : ''}`);
+    const res = await apiFetch(
+      `/insights/hod-portal${dept ? `?department=${encodeURIComponent(dept)}` : ''}`
+    );
 
-    document.getElementById('hodDeptSubtitle').textContent = `${res.department} — Register Countersigning, Faculty Activity & Leave Oversight`;
+    document.getElementById('hodDeptSubtitle').textContent =
+      `${res.department} — Register Countersigning, Faculty Activity & Leave Oversight`;
     const m = res.metrics || {};
     document.getElementById('hodTotalStudents').textContent = m.totalStudents ?? 0;
     document.getElementById('hodTotalFaculty').textContent = m.totalFaculty ?? 0;
@@ -69,13 +103,18 @@ function renderUnsigned(sessions) {
   const tbody = document.getElementById('hodUnsignedBody');
   if (!tbody) return;
   if (!sessions.length) {
-    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px; color:var(--text-muted);">All departmental registers are countersigned!</td></tr>';
+    tbody.innerHTML =
+      '<tr><td colspan="6" style="text-align:center; padding:20px; color:var(--text-muted);">All departmental registers are countersigned!</td></tr>';
     return;
   }
   tbody.innerHTML = sessions
     .map((s) => {
-      const subj = s.subjectId ? `${s.subjectId.subjectCode} - ${s.subjectId.subjectName}` : 'Subject';
-      const facSigned = s.signedByFaculty?.signedAt ? `<span class="badge badge-success">${escapeHTML(s.signedByFaculty.signerName)}</span>` : '<span class="badge badge-warning">Not signed</span>';
+      const subj = s.subjectId
+        ? `${s.subjectId.subjectCode} - ${s.subjectId.subjectName}`
+        : 'Subject';
+      const facSigned = s.signedByFaculty?.signedAt
+        ? `<span class="badge badge-success">${escapeHTML(s.signedByFaculty.signerName)}</span>`
+        : '<span class="badge badge-warning">Not signed</span>';
       return `
         <tr>
           <td><strong>${escapeHTML(s.dateString)}</strong></td>
@@ -98,7 +137,8 @@ function renderHodLeaves(leaves) {
   const tbody = document.getElementById('hodLeavesBody');
   if (!tbody) return;
   if (!leaves.length) {
-    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:20px; color:var(--text-muted);">No pending leaves in this department.</td></tr>';
+    tbody.innerHTML =
+      '<tr><td colspan="5" style="text-align:center; padding:20px; color:var(--text-muted);">No pending leaves in this department.</td></tr>';
     return;
   }
   tbody.innerHTML = leaves

@@ -45,12 +45,20 @@ document.addEventListener('DOMContentLoaded', () => {
     return;
   }
 
-  if (user.role === 'student' && !path.endsWith('student-dashboard.html') && !path.endsWith('settings.html')) {
+  if (
+    user.role === 'student' &&
+    !path.endsWith('student-dashboard.html') &&
+    !path.endsWith('settings.html')
+  ) {
     window.location.href = 'student-dashboard.html';
     return;
   }
 
-  if (user.role === 'parent' && !path.endsWith('parent-dashboard.html') && !path.endsWith('settings.html')) {
+  if (
+    user.role === 'parent' &&
+    !path.endsWith('parent-dashboard.html') &&
+    !path.endsWith('settings.html')
+  ) {
     window.location.href = 'parent-dashboard.html';
     return;
   }
@@ -70,6 +78,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupMobileNav();
   setupHeaderDate();
   injectHeaderThemeToggle();
+  injectAiAssistantWidget();
 
   document.querySelectorAll('.logout-btn, #headerLogoutBtn, #sidebarLogoutBtn').forEach((btn) => {
     btn.addEventListener('click', handleLogout);
@@ -169,6 +178,19 @@ function injectHeaderThemeToggle() {
   if (window.ThemeManager) {
     window.ThemeManager.updateThemeButtons();
   }
+}
+
+function injectAiAssistantWidget() {
+  if (
+    window.__aiAssistantMounted ||
+    document.querySelector('script[src="js/core/ai-assistant.js"]')
+  ) {
+    return;
+  }
+  const script = document.createElement('script');
+  script.src = 'js/core/ai-assistant.js';
+  script.defer = true;
+  document.body.appendChild(script);
 }
 
 async function handleLogout(e) {

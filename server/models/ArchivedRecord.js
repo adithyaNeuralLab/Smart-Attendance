@@ -24,7 +24,13 @@ const archivedRecordSchema = new mongoose.Schema(
         absent: Number,
         leave: Number,
         percentage: Number,
-        status: String
+        status: String,
+        internalScore: Number,
+        recentWindowPercentage: Number,
+        consecutiveAbsences: Number,
+        assessmentDeltaPct: Number,
+        thresholdPercentage: Number,
+        finalDefaulter: Boolean
       }
     ]
   },

@@ -113,6 +113,15 @@ flowchart LR
 - **Pure-JS Logistic Regression & Admin Model Lab (`logisticRegression.js`, `model-lab.html`)**: Trains L2-regularized Logistic Regression classifiers on archived semesters (`ArchivedRecord`), persists versioned weights and exact validation metrics (`Precision`, `Recall`, `F1`, `AUC-ROC`, `Accuracy`, `Brier Score`) in `MlModelVersion`, and benchmarks them side-by-side against the rule-based engine with one-click version activation.
 - **Auto-Generated Narrative Summaries**: One-click **Weekly HoD Narrative Brief** (`hod-portal.html`, `GET /api/v1/ai/summaries/hod-weekly`) and editable **Per-Student AI Counselling Draft** (`Auto-Draft with AI` inside `insights.html`, `POST /api/v1/ai/summaries/counselling-draft`).
 
+### 14. Communications Hub, Real Web Push (VAPID), PTM Scheduler, Multi-Language i18n & DLT Templates (`communications.html`, `templates.html`)
+- **Targeted Announcements (`Announcement`)**: Faculty/HoD/Admin post announcements scoped by role, department, semester, section, and subject with safe PDF/PNG/JPG attachments (`<= 1 MB`), expiry dates, pinning, read receipts, and acknowledgement-required tracking.
+- **Moderated Two-Way Messaging (`MessageThread`)**: Rate-limited student/parent $\leftrightarrow$ faculty conversations with automatic profanity/abuse filtering, faculty office-hours availability notices, and HoD/Admin message redaction & thread closure logged to `AuditLog`.
+- **Parent-Teacher Meeting (PTM) Scheduler (`PtmSlot`)**: Faculty publish In-Person or Online slots, parents book for their linked wards, anyone can export an RFC 5545 calendar invite (`.ics` with 15-min `VALARM`), and faculty can trigger localized PTM reminder notifications.
+- **Real Web Push (VAPID) + PWA Service Worker (`webPushService.js`, `sw.js`)**: Pure-Node P-256 VAPID (RFC 8292) ES256 JWT signing, per-device subscription management (`PushSubscription`), `push` + `notificationclick` Service Worker handlers, and automatic SSE/in-app fallback.
+- **Notification Preference Center (`NotificationPreference`)**: Per-channel (`inApp`, `webPush`, `email`, `sms`, `whatsapp`), per-event toggles, overnight-safe **Quiet Hours** (deferring non-security alerts), digest frequency (`immediate` / `daily` / `weekly` / `off`), and preferred language.
+- **Multi-Language i18n (`client/js/core/i18n.js`, `client/locales/{en,hi,kn}.json`, `server/utils/serverI18n.js`)**: Live language switching across **English**, **Hindi (`हिन्दी`)**, and **Kannada (`ಕನ್ನಡ`)** with automatic English fallback and localized server notifications (zero hard-coded UI strings in new pages).
+- **Admin Template Manager with India TRAI DLT Support (`templates.html`, `NotificationTemplate`)**: Manage localized Email/SMS/WhatsApp templates with `{{variable}}` interpolation, live preview, and validated 12–20 digit India TRAI DLT Template & Entity IDs.
+
 ---
 
 ## Security & Vulnerability Hardening
@@ -133,19 +142,20 @@ smart-attendance-system/
 │   ├── manifest.webmanifest       # PWA Web App Manifest
 │   ├── sw.js                      # Service Worker for offline shell & PWA support
 │   ├── css/                       # Modular CSS tokens, layout, components, pages, print
+│   ├── locales/                   # JSON i18n catalogs (en.json, hi.json, kn.json)
 │   ├── js/
-│   │   ├── core/                  # api, auth, nav, modal, toast, theme, utils, login-security, offline-sync, realtime
-│   │   └── pages/                 # Dedicated page scripts (dashboard, attendance, smart-modes, timetable, insights, hod-portal, governance, parent-dashboard, etc.)
+│   │   ├── core/                  # api, auth, i18n, ai-assistant, nav, modal, toast, theme, utils, login-security, offline-sync, realtime
+│   │   └── pages/                 # Dedicated page scripts (dashboard, attendance, marks, model-lab, communications, templates, smart-modes, timetable, insights, hod-portal, governance, parent-dashboard, etc.)
 │   └── *.html                     # Portals for Admin, HoD, Faculty, Student, and Parent
 ├── server/
 │   ├── config/                    # env.js, db.js, openapi.js (OpenAPI 3.0.3 spec)
 │   ├── middleware/                # security.js, validate.js, authMiddleware.js, idempotency.js, requestLogger.js, errorHandler.js
-│   ├── services/                  # jobQueue.js (BullMQ/in-process), jobProcessors.js, cronScheduler.js, cacheService.js, aiAssistantService.js, aiGuardrails.js, badgeService.js, eligibilityService.js, notificationService.js
-│   ├── utils/                     # AppError, logger (pino), fraudEngine, faceEmbedding, engagementMath, marksMath, logisticRegression, attendanceMath, predictionEngine, cryptoSecurity, geoUtils, eventBus, csvExporter, auditLogger
-│   ├── models/                    # 38 Mongoose models (User, Student, Campus, MlModelVersion, AiPolicySettings, Assessment, MarkEntry, GradeScale, SemesterResult, Badge, StudentBadge, StudentGoal, FaceEmbedding, LivenessChallenge, FraudAlert, FraudSettings, JobRun, CronSchedule, IdempotencyRecord, etc.)
-│   ├── controllers/               # auth, attendance, attendanceMode, biometric, fraud, engagement, marks, ai, timetable, insights, governance, leave, parent, notification, system, job, student, teacher, subject, analytics, report, audit
+│   ├── services/                  # jobQueue.js (BullMQ/in-process), jobProcessors.js, cronScheduler.js, cacheService.js, webPushService.js, aiAssistantService.js, aiGuardrails.js, badgeService.js, eligibilityService.js, notificationService.js
+│   ├── utils/                     # AppError, logger (pino), fraudEngine, faceEmbedding, engagementMath, marksMath, logisticRegression, commUtils, serverI18n, attendanceMath, predictionEngine, cryptoSecurity, geoUtils, eventBus, csvExporter, auditLogger
+│   ├── models/                    # 44 Mongoose models (User, Student, Campus, Announcement, MessageThread, PtmSlot, PushSubscription, NotificationPreference, NotificationTemplate, MlModelVersion, AiPolicySettings, Assessment, MarkEntry, GradeScale, SemesterResult, Badge, StudentBadge, StudentGoal, FaceEmbedding, LivenessChallenge, FraudAlert, FraudSettings, JobRun, CronSchedule, IdempotencyRecord, etc.)
+│   ├── controllers/               # auth, attendance, attendanceMode, biometric, fraud, engagement, marks, ai, comm, timetable, insights, governance, leave, parent, notification, system, job, student, teacher, subject, analytics, report, audit
 │   ├── routes/                    # apiV1Router.js + modular Express routers mounted under /api/v1 and /api
-│   ├── scripts/seed.js            # Repeatable demo dataset + archived semesters, baseline ML model, grade scale, assessments, marks, badges, cron schedules & fraud policy seeder
+│   ├── scripts/seed.js            # Repeatable demo dataset + announcements, PTM slots, DLT templates, archived semesters, baseline ML model, grade scale, assessments, marks, badges, cron schedules & fraud policy seeder
 │   ├── app.js
 │   └── server.js
 ├── tests/
@@ -159,7 +169,8 @@ smart-attendance-system/
 │   ├── biometric_face.test.js     # Zero-raw-image guard, per-student AES-256-GCM embeddings, consent/revocation deletion, single-use expiring liveness, Kiosk 1:N + offline sync tests
 │   ├── engagement_planner.test.js # What-If projection math, recovery plan holidays, streaks/freezes, 5 badge rules, opt-in anonymized leaderboard privacy & zero-PII recap tests
 │   ├── marks_assessments.test.js  # Grade scale edge cases, SGPA/CGPA, marks lock (423), RBAC & peer privacy, correlation Pearson r, AI assessment trend & CSV formula safety tests
-│   └── ai_layer.test.js           # Tool-call RBAC authorization, prompt-injection & PII redaction, offline mock LLM, SHAP-like risk breakdown, Logistic Regression AUC/metrics & Model Lab tests
+│   ├── ai_layer.test.js           # Tool-call RBAC authorization, prompt-injection & PII redaction, offline mock LLM, SHAP-like risk breakdown, Logistic Regression AUC/metrics & Model Lab tests
+│   └── communications_i18n.test.js # Announcement targeting/receipts, quiet hours, profanity filter & HoD moderation, PTM .ics output, VAPID Web Push, EN/HI/KN locale fallback & India DLT templates tests
 ├── .github/workflows/ci.yml       # GitHub Actions CI (install, lint, test, npm audit --audit-level=high)
 ├── Dockerfile                     # Multi-stage non-root production container
 ├── docker-compose.yml             # App + MongoDB 7 + persistent volumes + healthchecks
@@ -275,7 +286,7 @@ npm audit --audit-level=high
 
 ## Automated Testing & Security Verification
 
-Run all 68 automated unit, API, security, v3.0.0 ecosystem, engineering foundation, async jobs/cache/idempotency, anti-proxy fraud, on-device biometric, student engagement/planner, academic marks/correlation, and AI assistant/Model Lab tests:
+Run all 73 automated unit, API, security, v3.0.0 ecosystem, engineering foundation, async jobs/cache/idempotency, anti-proxy fraud, on-device biometric, student engagement/planner, academic marks/correlation, AI assistant/Model Lab, and communications/Web Push/i18n tests:
 ```powershell
 npm test
 ```

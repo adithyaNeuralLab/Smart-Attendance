@@ -23,7 +23,8 @@
           { href: 'smart-modes.html', icon: 'fa-qrcode', label: 'QR / RFID / Modes' },
           { href: 'face-kiosk.html', icon: 'fa-tablet-screen-button', label: 'Face Kiosk Mode' },
           { href: 'timetable.html', icon: 'fa-calendar-days', label: 'Timetable & Calendar' },
-          { href: 'leaves.html', icon: 'fa-envelope-open-text', label: 'Leave Requests' }
+          { href: 'leaves.html', icon: 'fa-envelope-open-text', label: 'Leave Requests' },
+          { href: 'communications.html', icon: 'fa-bullhorn', label: 'Comms, PTM & Push' }
         ]
       },
       {
@@ -77,6 +78,12 @@
             adminOnly: true
           },
           { href: 'jobs.html', icon: 'fa-gears', label: 'Jobs & Schedules', adminOnly: true },
+          {
+            href: 'templates.html',
+            icon: 'fa-file-lines',
+            label: 'Templates & DLT',
+            adminOnly: true
+          },
           {
             href: 'audit-logs.html',
             icon: 'fa-shield-halved',

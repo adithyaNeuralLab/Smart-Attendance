@@ -24,6 +24,7 @@ const biometricRoutes = require('./biometricRoutes');
 const engagementRoutes = require('./engagementRoutes');
 const marksRoutes = require('./marksRoutes');
 const aiRoutes = require('./aiRoutes');
+const commRoutes = require('./commRoutes');
 const { registerAllJobProcessors } = require('../services/jobProcessors');
 
 registerAllJobProcessors();
@@ -51,7 +52,8 @@ const ROUTE_MOUNTS = [
   { prefix: '/biometric', router: biometricRoutes, tag: 'On-Device Biometrics' },
   { prefix: '/engagement', router: engagementRoutes, tag: 'Student Engagement' },
   { prefix: '/marks', router: marksRoutes, tag: 'Marks & Assessments' },
-  { prefix: '/ai', router: aiRoutes, tag: 'AI Assistant & Model Lab' }
+  { prefix: '/ai', router: aiRoutes, tag: 'AI Assistant & Model Lab' },
+  { prefix: '/comm', router: commRoutes, tag: 'Communications, Push & i18n' }
 ];
 
 const createApiRouter = () => {

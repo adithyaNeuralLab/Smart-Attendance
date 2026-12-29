@@ -8,17 +8,35 @@ const notificationLogSchema = new mongoose.Schema(
     recipientContact: { type: String, trim: true, default: '' },
     channel: {
       type: String,
-      enum: ['inApp', 'email', 'sms', 'whatsapp'],
+      enum: ['inApp', 'webPush', 'email', 'sms', 'whatsapp'],
       default: 'inApp'
     },
     category: {
       type: String,
-      enum: ['Absence', 'LowAttendance', 'Leave', 'Correction', 'Security', 'Digest', 'Announcement'],
+      enum: [
+        'Absence',
+        'LowAttendance',
+        'Leave',
+        'Correction',
+        'Security',
+        'Digest',
+        'Announcement',
+        'Message',
+        'PTM',
+        'Marks'
+      ],
       default: 'Announcement'
     },
+    locale: { type: String, default: 'en' },
+    dltTemplateId: { type: String, default: '' },
+    deferredByQuietHours: { type: Boolean, default: false },
     title: { type: String, required: true, trim: true, maxlength: 180 },
     message: { type: String, required: true, trim: true, maxlength: 1000 },
-    status: { type: String, enum: ['Sent', 'Queued', 'Read', 'Failed'], default: 'Sent' },
+    status: {
+      type: String,
+      enum: ['Sent', 'Queued', 'Deferred', 'Read', 'Failed'],
+      default: 'Sent'
+    },
     readAt: { type: Date, default: null }
   },
   { timestamps: true }

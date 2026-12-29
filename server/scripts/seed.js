@@ -40,6 +40,12 @@ const SemesterResult = require('../models/SemesterResult');
 const ArchivedRecord = require('../models/ArchivedRecord');
 const MlModelVersion = require('../models/MlModelVersion');
 const AiPolicySettings = require('../models/AiPolicySettings');
+const Announcement = require('../models/Announcement');
+const MessageThread = require('../models/MessageThread');
+const PtmSlot = require('../models/PtmSlot');
+const PushSubscription = require('../models/PushSubscription');
+const NotificationPreference = require('../models/NotificationPreference');
+const NotificationTemplate = require('../models/NotificationTemplate');
 const { DEFAULT_SCHEDULES } = require('../services/cronScheduler');
 const { DEFAULT_BADGE_DEFINITIONS } = require('../utils/engagementMath');
 const { DEFAULT_GRADE_BANDS } = require('../models/GradeScale');
@@ -89,7 +95,13 @@ const seedData = async (shouldDisconnect = true) => {
       SemesterResult.deleteMany({}),
       ArchivedRecord.deleteMany({}),
       MlModelVersion.deleteMany({}),
-      AiPolicySettings.deleteMany({})
+      AiPolicySettings.deleteMany({}),
+      Announcement.deleteMany({}),
+      MessageThread.deleteMany({}),
+      PtmSlot.deleteMany({}),
+      PushSubscription.deleteMany({}),
+      NotificationPreference.deleteMany({}),
+      NotificationTemplate.deleteMany({})
     ]);
 
     // 0. Create Main Campus & Default Eligibility Rule
@@ -1105,6 +1117,137 @@ const seedData = async (shouldDisconnect = true) => {
       assistantEnabled: true,
       updatedBy: adminUser._id
     });
+
+    // 10. Seed Targeted Announcements, Two-Way Thread, PTM Slots & Localized DLT Templates
+    console.log('[Seed] Creating Announcements, Message Thread, PTM Slots & DLT Templates...');
+    const ptmDate = new Date();
+    ptmDate.setDate(ptmDate.getDate() + 4);
+    const ptmDateStr = `${ptmDate.getFullYear()}-${String(ptmDate.getMonth() + 1).padStart(2, '0')}-${String(ptmDate.getDate()).padStart(2, '0')}`;
+
+    await Announcement.insertMany([
+      {
+        campusId: mainCampus._id,
+        title: 'CS501 DBMS Lab Internal Schedule (Sem 5 Sec A)',
+        body: 'All CSE 5th Semester Section A students must bring signed observation books for the upcoming DBMS lab internal.',
+        createdBy: teacherDocs[0].userId,
+        createdByName: teacherDocs[0].name,
+        createdByRole: 'teacher',
+        targetRoles: ['student', 'parent'],
+        targetDepartment: 'Computer Science & Engineering',
+        targetSemester: 5,
+        targetSection: 'A',
+        targetSubjectId: subjectDocs[0]._id,
+        pinned: true,
+        acknowledgementRequired: true
+      },
+      {
+        campusId: mainCampus._id,
+        title: 'Campus Academic Calendar & PTM Window Open',
+        body: 'Parents can now book Parent-Teacher Meeting slots directly from the Communications Hub and export calendar invites (.ics).',
+        createdBy: adminUser._id,
+        createdByName: adminUser.name,
+        createdByRole: 'admin',
+        targetRoles: ['all'],
+        pinned: false,
+        acknowledgementRequired: false
+      }
+    ]);
+
+    await MessageThread.create({
+      campusId: mainCampus._id,
+      subject: 'Clarification on CS501 Attendance Roll Call',
+      participantId: studentDocs[0]._id,
+      participantRole: 'student',
+      participantName: studentDocs[0].name,
+      facultyId: teacherDocs[0].userId,
+      facultyName: teacherDocs[0].name,
+      department: 'Computer Science & Engineering',
+      messages: [
+        {
+          senderId: studentDocs[0]._id,
+          senderRole: 'student',
+          senderName: studentDocs[0].name,
+          body: 'Good morning Sir, could you confirm my attendance for Tuesday DBMS lab?'
+        }
+      ]
+    });
+
+    await PtmSlot.insertMany([
+      {
+        campusId: mainCampus._id,
+        facultyId: teacherDocs[0].userId,
+        facultyName: teacherDocs[0].name,
+        department: 'Computer Science & Engineering',
+        dateString: ptmDateStr,
+        startTime: '10:00',
+        endTime: '10:30',
+        mode: 'In-Person',
+        locationOrLink: 'CSE Block Room 302',
+        status: 'available'
+      },
+      {
+        campusId: mainCampus._id,
+        facultyId: teacherDocs[1].userId,
+        facultyName: teacherDocs[1].name,
+        department: 'Computer Science & Engineering',
+        dateString: ptmDateStr,
+        startTime: '11:00',
+        endTime: '11:30',
+        mode: 'Online',
+        locationOrLink: 'https://meet.college.edu/ptm-cse',
+        status: 'available'
+      }
+    ]);
+
+    await NotificationTemplate.insertMany([
+      {
+        campusId: mainCampus._id,
+        key: 'ABSENCE_ALERT',
+        name: 'Student Daily Absence Alert (TRAI DLT SMS)',
+        channel: 'sms',
+        dltTemplateId: '1107169000000000001',
+        dltEntityId: '1101456789000012345',
+        senderId: 'SMATTN',
+        variables: ['student', 'subject', 'date'],
+        translations: {
+          en: {
+            subject: 'Absence Alert',
+            body: 'Dear Parent, {{student}} was marked absent in {{subject}} on {{date}}. - Smart Attendance'
+          },
+          hi: {
+            subject: 'अनुपस्थिति अलर्ट',
+            body: 'प्रिय अभिभावक, {{student}} को {{date}} को {{subject}} में अनुपस्थित चिह्नित किया गया। - स्मार्ट अटेंडेंस'
+          },
+          kn: {
+            subject: 'ಗೈರುಹಾಜರಿ ಎಚ್ಚರಿಕೆ',
+            body: 'ಪ್ರಿಯ ಪೋಷಕರೇ, {{date}} ರಂದು {{subject}} ತರಗತಿಯಲ್ಲಿ {{student}} ಗೈರುಹಾಜರಾಗಿದ್ದಾರೆ. - ಸ್ಮಾರ್ಟ್ ಅಟೆಂಡೆನ್ಸ್'
+          }
+        },
+        updatedBy: adminUser._id
+      },
+      {
+        campusId: mainCampus._id,
+        key: 'PTM_REMINDER',
+        name: 'Parent-Teacher Meeting Reminder (Email)',
+        channel: 'email',
+        variables: ['student', 'faculty', 'date', 'time', 'location'],
+        translations: {
+          en: {
+            subject: 'PTM Reminder: {{date}} {{time}}',
+            body: 'Reminder: Your PTM with {{faculty}} regarding {{student}} is scheduled on {{date}} at {{time}} ({{location}}).'
+          },
+          hi: {
+            subject: 'पीटीएम रिमाइंडर: {{date}} {{time}}',
+            body: 'रिमाइंडर: {{student}} के संबंध में {{faculty}} के साथ आपकी बैठक {{date}} को {{time}} ({{location}}) पर है।'
+          },
+          kn: {
+            subject: 'ಪಿಟಿಎಂ ಜ್ಞಾಪನೆ: {{date}} {{time}}',
+            body: 'ಜ್ಞಾಪನೆ: {{student}} ಕುರಿತು {{faculty}} ಅವರೊಂದಿಗೆ ಸಭೆ {{date}} ರಂದು {{time}} ({{location}}) ಕ್ಕೆ ನಿಗದಿಯಾಗಿದೆ.'
+          }
+        },
+        updatedBy: adminUser._id
+      }
+    ]);
 
     await AuditLog.create({
       actorId: adminUser._id,

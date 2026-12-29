@@ -48,7 +48,10 @@ document.addEventListener('DOMContentLoaded', () => {
   if (
     user.role === 'student' &&
     !path.endsWith('student-dashboard.html') &&
-    !path.endsWith('settings.html')
+    !path.endsWith('settings.html') &&
+    !path.endsWith('planner.html') &&
+    !path.endsWith('privacy.html') &&
+    !path.endsWith('communications.html')
   ) {
     window.location.href = 'student-dashboard.html';
     return;
@@ -57,7 +60,8 @@ document.addEventListener('DOMContentLoaded', () => {
   if (
     user.role === 'parent' &&
     !path.endsWith('parent-dashboard.html') &&
-    !path.endsWith('settings.html')
+    !path.endsWith('settings.html') &&
+    !path.endsWith('communications.html')
   ) {
     window.location.href = 'parent-dashboard.html';
     return;

@@ -508,6 +508,72 @@ const OPERATION_OVERRIDES = {
   },
   'PUT /ai/policy': {
     summary: 'Update campus AI governance settings (allowExternalPii, assistantEnabled) (Admin)'
+  },
+
+  // Communications Hub, PTM Scheduler, Web Push (VAPID), Preferences & DLT Templates
+  'GET /comm/announcements': {
+    summary:
+      'List targeted, non-expired announcements with read receipts and acknowledgement status'
+  },
+  'POST /comm/announcements': {
+    summary:
+      'Post targeted announcement (dept/semester/section/subject) with safe attachment, pin, expiry & acknowledgement flag'
+  },
+  'POST /comm/announcements/{id}/read': {
+    summary: 'Record read receipt for an announcement'
+  },
+  'POST /comm/announcements/{id}/acknowledge': {
+    summary: 'Record explicit user acknowledgement for an announcement'
+  },
+  'GET /comm/threads': {
+    summary: 'List two-way student/parent <-> faculty message threads with office-hours status'
+  },
+  'POST /comm/threads': {
+    summary: 'Start a rate-limited, profanity-filtered two-way messaging thread'
+  },
+  'POST /comm/threads/{id}/messages': {
+    summary: 'Post a profanity-filtered reply inside a message thread'
+  },
+  'POST /comm/threads/{id}/moderate': {
+    summary: 'HoD/Admin moderation action (redact message, close, or reopen thread)'
+  },
+  'GET /comm/ptm/slots': {
+    summary: 'List Parent-Teacher Meeting (PTM) available and booked slots'
+  },
+  'POST /comm/ptm/slots': {
+    summary: 'Publish a new faculty Parent-Teacher Meeting slot'
+  },
+  'POST /comm/ptm/slots/{id}/book': {
+    summary: 'Book a PTM slot for a linked ward and send localized confirmations'
+  },
+  'GET /comm/ptm/slots/{id}/ics': {
+    summary: 'Download RFC 5545 .ics calendar invite for a PTM slot'
+  },
+  'POST /comm/ptm/slots/{id}/remind': {
+    summary: 'Dispatch localized PTM reminder notification'
+  },
+  'GET /comm/push/vapid-public-key': {
+    summary: 'Retrieve active VAPID P-256 public key for PWA PushManager subscription'
+  },
+  'POST /comm/push/subscribe': {
+    summary: 'Register a browser/device Web Push subscription'
+  },
+  'GET /comm/preferences': {
+    summary: 'Get user notification preferences (channels, events, quiet hours, digest, language)'
+  },
+  'PUT /comm/preferences': {
+    summary:
+      'Update user notification preferences (channels, events, quiet hours, digest, language)'
+  },
+  'GET /comm/templates': {
+    summary: 'List localized Email/SMS/WhatsApp notification templates with India DLT IDs (Admin)'
+  },
+  'POST /comm/templates': {
+    summary: 'Create or update localized Email/SMS/WhatsApp template with DLT ID validation (Admin)'
+  },
+  'POST /comm/templates/preview': {
+    summary:
+      'Preview localized notification template with variable substitution and EN fallback (Admin)'
   }
 };
 
@@ -679,6 +745,11 @@ const buildOpenApiSpec = () => ({
       name: 'AI Assistant & Model Lab',
       description:
         'Pluggable tool-calling natural-language assistant with prompt-injection defence, SHAP-like explainable risk factors, pure-JS Logistic Regression Model Lab, and auto-generated HoD/counselling narrative summaries'
+    },
+    {
+      name: 'Communications, Push & i18n',
+      description:
+        'Targeted announcements with receipts/acknowledgements, moderated two-way messaging, PTM scheduler with .ics export, real VAPID Web Push, notification preferences with quiet hours, EN/HI/KN i18n, and India DLT template manager'
     }
   ],
   components: {

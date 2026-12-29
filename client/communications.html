@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <script src="js/core/theme-init.js"></script>
+  <title>Communications, PTM &amp; Preferences | Smart Attendance</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎓</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <div class="app-container app-single-column">
+    <header class="top-header" style="padding: 0 24px;">
+      <div class="header-left">
+        <div style="display:flex; align-items:center; gap:12px;">
+          <div class="sidebar-logo-icon" style="width:36px; height:36px; font-size:18px;" aria-hidden="true">
+            <i class="fas fa-bullhorn"></i>
+          </div>
+          <div>
+            <h2 style="font-size:16.5px; font-weight:800; line-height:1.2;" data-i18n="comm.pageTitle"></h2>
+            <small style="color:var(--text-muted); font-size:11.5px;" data-i18n="comm.pageSubtitle"></small>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-right" style="gap:10px;">
+        <label style="display:flex; align-items:center; gap:6px; font-size:12px;">
+          <i class="fas fa-globe" aria-hidden="true"></i>
+          <select id="commLangSelect" class="form-control" data-lang-switcher="true" data-i18n-aria-label="app.language" style="width:auto; padding:5px 8px; font-size:12px;">
+            <option value="en">English</option>
+            <option value="hi">हिन्दी (Hindi)</option>
+            <option value="kn">ಕನ್ನಡ (Kannada)</option>
+          </select>
+        </label>
+        <a id="commBackHomeLink" href="dashboard.html" class="btn btn-secondary btn-sm">
+          <i class="fas fa-arrow-left" aria-hidden="true"></i>
+          <span data-i18n="app.backDashboard"></span>
+        </a>
+        <button type="button" class="logout-btn" id="headerLogoutBtn">
+          <i class="fas fa-sign-out-alt" aria-hidden="true"></i>
+          <span data-i18n="app.logout"></span>
+        </button>
+      </div>
+    </header>
+
+    <main id="main-content" class="student-dashboard-wrapper">
+      <!-- Section Tabs -->
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:18px;" role="tablist">
+        <button type="button" class="btn btn-primary btn-sm comm-tab-btn" data-comm-tab="announcements" role="tab" aria-selected="true">
+          <i class="fas fa-bullhorn" aria-hidden="true"></i> <span data-i18n="comm.tab.announcements"></span>
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm comm-tab-btn" data-comm-tab="messages" role="tab" aria-selected="false">
+          <i class="fas fa-comments" aria-hidden="true"></i> <span data-i18n="comm.tab.messages"></span>
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm comm-tab-btn" data-comm-tab="ptm" role="tab" aria-selected="false">
+          <i class="fas fa-calendar-check" aria-hidden="true"></i> <span data-i18n="comm.tab.ptm"></span>
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm comm-tab-btn" data-comm-tab="preferences" role="tab" aria-selected="false">
+          <i class="fas fa-bell" aria-hidden="true"></i> <span data-i18n="comm.tab.preferences"></span>
+        </button>
+      </div>
+
+      <!-- TAB 1: TARGETED ANNOUNCEMENTS -->
+      <section id="tab-announcements" class="comm-tab-panel">
+        <div id="postAnnouncementCard" class="filter-card" style="margin-bottom:20px; display:none;">
+          <h3 style="font-size:15.5px; font-weight:700; margin-bottom:12px;" data-i18n="comm.ann.postHeading"></h3>
+          <form id="postAnnouncementForm" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:10px;">
+            <div class="form-group" style="grid-column:1 / -1; margin:0;">
+              <label for="annTitle" data-i18n="comm.ann.titleLabel"></label>
+              <input type="text" id="annTitle" class="form-control" data-i18n-placeholder="comm.ann.titlePlaceholder" required>
+            </div>
+            <div class="form-group" style="grid-column:1 / -1; margin:0;">
+              <label for="annBody" data-i18n="comm.ann.bodyLabel"></label>
+              <textarea id="annBody" class="form-control" rows="3" data-i18n-placeholder="comm.ann.bodyPlaceholder" required></textarea>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="annDept" data-i18n="comm.ann.deptLabel"></label>
+              <select id="annDept" class="form-control">
+                <option value="" data-i18n="comm.ann.allDepts"></option>
+                <option value="Computer Science &amp; Engineering">Computer Science &amp; Engineering</option>
+                <option value="Information Science &amp; Engineering">Information Science &amp; Engineering</option>
+                <option value="Electronics">Electronics</option>
+                <option value="Mechanical">Mechanical</option>
+                <option value="Civil">Civil</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="annSem" data-i18n="comm.ann.semLabel"></label>
+              <select id="annSem" class="form-control">
+                <option value="" data-i18n="comm.ann.allSems"></option>
+                <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+                <option value="4">4</option><option value="5">5</option><option value="6">6</option>
+                <option value="7">7</option><option value="8">8</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="annSec" data-i18n="comm.ann.secLabel"></label>
+              <input type="text" id="annSec" class="form-control" maxlength="4" data-i18n-placeholder="comm.ann.secPlaceholder">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="annExpiry" data-i18n="comm.ann.expiryLabel"></label>
+              <input type="date" id="annExpiry" class="form-control">
+            </div>
+            <div class="form-group" style="grid-column:1 / -1; margin:0;">
+              <label for="annAttachment" data-i18n="comm.ann.attachLabel"></label>
+              <input type="file" id="annAttachment" class="form-control" accept=".pdf,.png,.jpg,.jpeg">
+            </div>
+            <div style="grid-column:1 / -1; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+              <div style="display:flex; gap:14px; flex-wrap:wrap;">
+                <label style="font-size:12.5px; display:flex; align-items:center; gap:6px;"><input type="checkbox" id="annPinned"> <span data-i18n="comm.ann.pinLabel"></span></label>
+                <label style="font-size:12.5px; display:flex; align-items:center; gap:6px;"><input type="checkbox" id="annAckRequired"> <span data-i18n="comm.ann.ackReqLabel"></span></label>
+              </div>
+              <button type="submit" class="btn btn-primary btn-sm" data-i18n="comm.ann.postBtn"></button>
+            </div>
+          </form>
+        </div>
+
+        <div class="table-card">
+          <div class="table-card-header">
+            <div class="table-card-title">
+              <i class="fas fa-newspaper" style="color:var(--primary-500);" aria-hidden="true"></i>
+              <span data-i18n="comm.ann.feedHeading"></span>
+            </div>
+          </div>
+          <div id="announcementsFeed" style="padding:16px; display:flex; flex-direction:column; gap:12px;"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: TWO-WAY MESSAGING -->
+      <section id="tab-messages" class="comm-tab-panel" style="display:none;">
+        <div id="startThreadCard" class="filter-card" style="margin-bottom:20px; display:none;">
+          <h3 style="font-size:15.5px; font-weight:700; margin-bottom:12px;" data-i18n="comm.msg.startHeading"></h3>
+          <form id="startThreadForm" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:10px;">
+            <div class="form-group" style="margin:0;">
+              <label for="msgFacultySelect" data-i18n="comm.msg.facultyLabel"></label>
+              <select id="msgFacultySelect" class="form-control" required></select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="msgSubjectInput" data-i18n="comm.msg.subjectLabel"></label>
+              <input type="text" id="msgSubjectInput" class="form-control" data-i18n-placeholder="comm.msg.subjectPlaceholder" required>
+            </div>
+            <div class="form-group" style="grid-column:1 / -1; margin:0;">
+              <label for="msgBodyInput" data-i18n="comm.msg.bodyLabel"></label>
+              <textarea id="msgBodyInput" class="form-control" rows="2" data-i18n-placeholder="comm.msg.bodyPlaceholder" required></textarea>
+            </div>
+            <div style="grid-column:1 / -1; display:flex; justify-content:flex-end;">
+              <button type="submit" class="btn btn-primary btn-sm" data-i18n="comm.msg.sendBtn"></button>
+            </div>
+          </form>
+        </div>
+
+        <div class="table-card">
+          <div class="table-card-header">
+            <div class="table-card-title">
+              <i class="fas fa-comments" style="color:var(--primary-500);" aria-hidden="true"></i>
+              <span data-i18n="comm.msg.threadsHeading"></span>
+            </div>
+          </div>
+          <div id="threadsContainer" style="padding:16px; display:flex; flex-direction:column; gap:14px;"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: PARENT-TEACHER MEETING (PTM) SCHEDULER -->
+      <section id="tab-ptm" class="comm-tab-panel" style="display:none;">
+        <div id="publishPtmCard" class="filter-card" style="margin-bottom:20px; display:none;">
+          <h3 style="font-size:15.5px; font-weight:700; margin-bottom:12px;" data-i18n="comm.ptm.publishHeading"></h3>
+          <form id="publishPtmForm" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:10px; align-items:end;">
+            <div class="form-group" style="margin:0;">
+              <label for="ptmDate" data-i18n="comm.ptm.dateLabel"></label>
+              <input type="date" id="ptmDate" class="form-control" required>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="ptmStart" data-i18n="comm.ptm.startLabel"></label>
+              <input type="time" id="ptmStart" class="form-control" value="10:00" required>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="ptmEnd" data-i18n="comm.ptm.endLabel"></label>
+              <input type="time" id="ptmEnd" class="form-control" value="10:30" required>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="ptmMode" data-i18n="comm.ptm.modeLabel"></label>
+              <select id="ptmMode" class="form-control">
+                <option value="In-Person" data-i18n="comm.ptm.modeInPerson"></option>
+                <option value="Online" data-i18n="comm.ptm.modeOnline"></option>
+              </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="ptmLocation" data-i18n="comm.ptm.locationLabel"></label>
+              <input type="text" id="ptmLocation" class="form-control" data-i18n-placeholder="comm.ptm.locationPlaceholder">
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm" data-i18n="comm.ptm.publishBtn"></button>
+          </form>
+        </div>
+
+        <div class="table-card">
+          <div class="table-card-header">
+            <div class="table-card-title">
+              <i class="fas fa-calendar-check" style="color:var(--success-color);" aria-hidden="true"></i>
+              <span data-i18n="comm.ptm.slotsHeading"></span>
+            </div>
+          </div>
+          <div class="table-responsive" tabindex="0">
+            <table class="data-table">
+              <tbody id="ptmSlotsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: PREFERENCES & WEB PUSH -->
+      <section id="tab-preferences" class="comm-tab-panel" style="display:none;">
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap:20px;">
+          <section class="filter-card">
+            <h3 style="font-size:15.5px; font-weight:700; margin-bottom:12px;" data-i18n="comm.pref.heading"></h3>
+            <form id="preferencesForm" style="display:flex; flex-direction:column; gap:14px;">
+              <div>
+                <strong style="font-size:12.5px;" data-i18n="comm.pref.channelsHeading"></strong>
+                <div style="display:flex; flex-wrap:wrap; gap:12px; margin-top:6px; font-size:12.5px;">
+                  <label><input type="checkbox" id="prefChInApp" checked> In-App / SSE</label>
+                  <label><input type="checkbox" id="prefChWebPush" checked> Web Push</label>
+                  <label><input type="checkbox" id="prefChEmail" checked> Email</label>
+                  <label><input type="checkbox" id="prefChSms"> SMS</label>
+                  <label><input type="checkbox" id="prefChWhatsapp"> WhatsApp</label>
+                </div>
+              </div>
+
+              <div>
+                <strong style="font-size:12.5px;" data-i18n="comm.pref.eventsHeading"></strong>
+                <div style="display:flex; flex-wrap:wrap; gap:12px; margin-top:6px; font-size:12.5px;">
+                  <label><input type="checkbox" id="prefEvAnnouncement" checked> Announcement</label>
+                  <label><input type="checkbox" id="prefEvMessage" checked> Message</label>
+                  <label><input type="checkbox" id="prefEvPtm" checked> PTM</label>
+                  <label><input type="checkbox" id="prefEvAbsence" checked> Absence</label>
+                  <label><input type="checkbox" id="prefEvLowAtt" checked> LowAttendance</label>
+                  <label><input type="checkbox" id="prefEvLeave" checked> Leave</label>
+                  <label><input type="checkbox" id="prefEvMarks" checked> Marks</label>
+                </div>
+              </div>
+
+              <div>
+                <strong style="font-size:12.5px;" data-i18n="comm.pref.quietHoursHeading"></strong>
+                <label style="display:flex; align-items:center; gap:6px; font-size:12.5px; margin-top:6px;">
+                  <input type="checkbox" id="prefQuietEnabled">
+                  <span data-i18n="comm.pref.quietEnable"></span>
+                </label>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px;">
+                  <div class="form-group" style="margin:0;">
+                    <label for="prefQuietStart" data-i18n="comm.pref.quietStart"></label>
+                    <input type="time" id="prefQuietStart" class="form-control" value="22:00">
+                  </div>
+                  <div class="form-group" style="margin:0;">
+                    <label for="prefQuietEnd" data-i18n="comm.pref.quietEnd"></label>
+                    <input type="time" id="prefQuietEnd" class="form-control" value="07:00">
+                  </div>
+                </div>
+              </div>
+
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                <div class="form-group" style="margin:0;">
+                  <label for="prefDigest" data-i18n="comm.pref.digestLabel"></label>
+                  <select id="prefDigest" class="form-control">
+                    <option value="immediate" data-i18n="comm.pref.digestImmediate"></option>
+                    <option value="daily" data-i18n="comm.pref.digestDaily"></option>
+                    <option value="weekly" data-i18n="comm.pref.digestWeekly"></option>
+                    <option value="off" data-i18n="comm.pref.digestOff"></option>
+                  </select>
+                </div>
+                <div class="form-group" style="margin:0;">
+                  <label for="prefLang" data-i18n="comm.pref.langLabel"></label>
+                  <select id="prefLang" class="form-control">
+                    <option value="en">English</option>
+                    <option value="hi">हिन्दी</option>
+                    <option value="kn">ಕನ್ನಡ</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <button type="submit" class="btn btn-primary btn-sm" data-i18n="comm.pref.saveBtn"></button>
+              </div>
+            </form>
+          </section>
+
+          <section class="filter-card">
+            <h3 style="font-size:15.5px; font-weight:700; margin-bottom:6px;" data-i18n="comm.push.heading"></h3>
+            <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:12px;" data-i18n="comm.push.subtitle"></p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+              <button type="button" id="subscribePushBtn" class="btn btn-primary btn-sm" data-i18n="comm.push.subscribeBtn"></button>
+              <button type="button" id="testPushBtn" class="btn btn-secondary btn-sm" data-i18n="comm.push.testBtn"></button>
+            </div>
+            <div id="pushStatusNote" style="font-size:12px; color:var(--text-muted); margin-bottom:10px;"></div>
+            <div id="pushSubscriptionsList" style="display:flex; flex-direction:column; gap:8px;"></div>
+          </section>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast-container" class="toast-container" role="region" aria-label="Notifications"></div>
+  <script src="js/core/utils.js"></script>
+  <script src="js/core/theme.js"></script>
+  <script src="js/core/toast.js"></script>
+  <script src="js/core/modal.js"></script>
+  <script src="js/core/api.js"></script>
+  <script src="js/core/i18n.js"></script>
+  <script src="js/core/auth.js"></script>
+  <script src="js/core/realtime.js"></script>
+  <script src="js/pages/communications.js"></script>
+</body>
+</html>

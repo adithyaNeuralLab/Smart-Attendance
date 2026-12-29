@@ -105,5 +105,14 @@ module.exports = {
   LLM_API_KEY: process.env.LLM_API_KEY || '',
   LLM_MODEL: process.env.LLM_MODEL || '',
   LLM_ALLOW_EXTERNAL_PII: parseBoolean(process.env.LLM_ALLOW_EXTERNAL_PII, false),
-  AI_RATE_LIMIT_MAX: Math.max(5, Number(process.env.AI_RATE_LIMIT_MAX) || 30)
+  AI_RATE_LIMIT_MAX: Math.max(5, Number(process.env.AI_RATE_LIMIT_MAX) || 30),
+
+  // Communications Hub, Web Push (VAPID) & i18n
+  VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY || '',
+  VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY || '',
+  VAPID_SUBJECT: process.env.VAPID_SUBJECT || 'mailto:admin@college.edu',
+  DEFAULT_LOCALE: String(process.env.DEFAULT_LOCALE || 'en')
+    .trim()
+    .toLowerCase(),
+  MSG_RATE_LIMIT_MAX: Math.max(5, Number(process.env.MSG_RATE_LIMIT_MAX) || 40)
 };

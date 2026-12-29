@@ -60,28 +60,52 @@ function notifyWaiters(jobRunId, outcome) {
 function waitForJobRun(jobRunId, timeoutMs = 15000) {
   const key = String(jobRunId);
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
+    let settled = false;
+
+    const cleanup = (entry) => {
+      clearTimeout(timer);
       const list = completionWaiters.get(key);
       if (list) {
-        const remaining = list.filter((w) => w.resolve !== resolve);
+        const remaining = list.filter((w) => w !== entry);
         if (remaining.length) completionWaiters.set(key, remaining);
         else completionWaiters.delete(key);
       }
+    };
+
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup(waiterEntry);
       reject(new Error(`Timed out waiting for jobRun ${key}`));
     }, timeoutMs);
     timer.unref?.();
 
-    const wrappedResolve = (val) => {
-      clearTimeout(timer);
-      resolve(val);
-    };
-    const wrappedReject = (err) => {
-      clearTimeout(timer);
-      reject(err);
+    const waiterEntry = {
+      resolve: (val) => {
+        if (settled) return;
+        settled = true;
+        cleanup(waiterEntry);
+        resolve(val);
+      },
+      reject: (err) => {
+        if (settled) return;
+        settled = true;
+        cleanup(waiterEntry);
+        reject(err);
+      }
     };
 
     if (!completionWaiters.has(key)) completionWaiters.set(key, []);
-    completionWaiters.get(key).push({ resolve: wrappedResolve, reject: wrappedReject });
+    completionWaiters.get(key).push(waiterEntry);
+
+    // Handle race condition where the fast in-process job already finished before waitForJobRun() was called
+    JobRun.findById(jobRunId)
+      .then((existing) => {
+        if (existing && (existing.status === 'completed' || existing.status === 'failed')) {
+          waiterEntry.resolve(existing);
+        }
+      })
+      .catch(() => {});
   });
 }
 

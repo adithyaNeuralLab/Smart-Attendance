@@ -1,0 +1,418 @@
+const crypto = require('crypto');
+const ExcelJS = require('exceljs');
+const PDFDocument = require('pdfkit');
+const QRCode = require('qrcode');
+const Campus = require('../models/Campus');
+const ReportVerification = require('../models/ReportVerification');
+
+const FORMULA_PREFIX_RE = /^[=+\-@\t\r]/;
+
+/**
+ * Neutralizes spreadsheet formula injection (=, +, -, @, \t, \r) for ExcelJS cells and PDF text.
+ */
+function sanitizeExportCell(value) {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'number' || typeof value === 'boolean') return value;
+  const str = String(value).replace(/\0/g, '').trim();
+  if (FORMULA_PREFIX_RE.test(str)) {
+    return `'${str}`;
+  }
+  return str;
+}
+
+function sha256Hex(input) {
+  return crypto.createHash('sha256').update(input).digest('hex');
+}
+
+async function resolveCampusBranding(campusId) {
+  const campus =
+    (campusId && (await Campus.findById(campusId).lean())) ||
+    (await Campus.findOne().sort({ createdAt: 1 }).lean());
+  return {
+    campusId: campus?._id || campusId || null,
+    name: campus?.name || 'Smart Attendance Engineering Campus',
+    code: campus?.code || 'MAIN-01',
+    academicYear: campus?.academicYear || '2026-2027',
+    address: campus?.address || 'University Academic Campus'
+  };
+}
+
+/**
+ * Generates a campus-branded, formula-safe XLSX workbook using ExcelJS + Verification Sheet.
+ */
+async function generateBrandedXlsxReport({
+  title = 'Institutional Attendance Report',
+  columns = [],
+  rows = [],
+  campusId = null,
+  filters = {},
+  generatedBy = null,
+  generatedByName = 'System',
+  basePublicUrl = ''
+}) {
+  const branding = await resolveCampusBranding(campusId);
+  const reportId = `RPT-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
+  const generatedAt = new Date();
+
+  const sanitizedRows = rows.map((row) => columns.map((col) => sanitizeExportCell(row[col.key])));
+  const payloadHash = sha256Hex(
+    JSON.stringify({
+      reportId,
+      title,
+      campus: branding.name,
+      columns: columns.map((c) => c.key),
+      rows: sanitizedRows
+    })
+  );
+
+  const verifyPath = `/api/v1/reports/verify/${reportId}?hash=${payloadHash}`;
+  const verifyUrl = basePublicUrl ? `${basePublicUrl.replace(/\/$/, '')}${verifyPath}` : verifyPath;
+
+  const wb = new ExcelJS.Workbook();
+  wb.creator = generatedByName || 'Smart Attendance System';
+  wb.created = generatedAt;
+
+  // Sheet 1: Branded Attendance Data
+  const ws = wb.addWorksheet('Attendance Report', {
+    views: [{ state: 'frozen', ySplit: 5 }]
+  });
+
+  const colCount = Math.max(1, columns.length);
+  ws.mergeCells(1, 1, 1, colCount);
+  const titleCell = ws.getCell(1, 1);
+  titleCell.value = `${branding.name} (${branding.code}) — ${branding.academicYear}`;
+  titleCell.font = { size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
+  titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A8A' } };
+  titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
+  ws.getRow(1).height = 28;
+
+  ws.mergeCells(2, 1, 2, colCount);
+  const subCell = ws.getCell(2, 1);
+  subCell.value = `${sanitizeExportCell(title)} | Generated: ${generatedAt.toISOString()} | Report ID: ${reportId}`;
+  subCell.font = { size: 10, italic: true, color: { argb: 'FF334155' } };
+  subCell.alignment = { horizontal: 'center' };
+
+  ws.addRow([]); // row 3 spacer
+  ws.addRow([]); // row 4 spacer
+
+  // Row 5: Column headers
+  const headerRow = ws.getRow(5);
+  columns.forEach((col, idx) => {
+    const c = headerRow.getCell(idx + 1);
+    c.value = sanitizeExportCell(col.header);
+    c.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF4F46E5' } };
+    c.alignment = { horizontal: 'center', vertical: 'middle' };
+    ws.getColumn(idx + 1).width = col.width || 18;
+  });
+  headerRow.height = 22;
+
+  // Data rows
+  sanitizedRows.forEach((vals, idx) => {
+    const r = ws.addRow(vals);
+    if (idx % 2 === 1) {
+      r.eachCell((cell) => {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+      });
+    }
+  });
+
+  // Footer verification row
+  ws.addRow([]);
+  const footerRow = ws.addRow([
+    `Verified Report ID: ${reportId} | SHA-256: ${payloadHash} | Verify: ${verifyUrl}`
+  ]);
+  footerRow.getCell(1).font = { size: 9, italic: true, color: { argb: 'FF475569' } };
+
+  // Sheet 2: Cryptographic Verification Stamp
+  const vSheet = wb.addWorksheet('Verification');
+  vSheet.columns = [
+    { header: 'Property', key: 'prop', width: 26 },
+    { header: 'Value', key: 'val', width: 72 }
+  ];
+  vSheet.addRows([
+    { prop: 'Report ID', val: reportId },
+    { prop: 'Campus', val: `${branding.name} (${branding.code})` },
+    { prop: 'Academic Year', val: branding.academicYear },
+    { prop: 'Title', val: sanitizeExportCell(title) },
+    { prop: 'Generated By', val: sanitizeExportCell(generatedByName) },
+    { prop: 'Generated At (UTC)', val: generatedAt.toISOString() },
+    { prop: 'Row Count', val: sanitizedRows.length },
+    { prop: 'Payload SHA-256', val: payloadHash },
+    { prop: 'Public Verify URL', val: verifyUrl }
+  ]);
+
+  const buffer = Buffer.from(await wb.xlsx.writeBuffer());
+  const fileHash = sha256Hex(buffer);
+
+  const record = await ReportVerification.create({
+    reportId,
+    campusId: branding.campusId,
+    campusName: branding.name,
+    title: String(title).slice(0, 200),
+    format: 'xlsx',
+    sha256Hash: fileHash,
+    payloadHash,
+    rowCount: sanitizedRows.length,
+    filters,
+    generatedBy,
+    generatedByName,
+    generatedAt
+  });
+
+  return {
+    buffer,
+    reportId,
+    sha256Hash: fileHash,
+    payloadHash,
+    verifyUrl,
+    verifyPath,
+    verification: record
+  };
+}
+
+/**
+ * Generates a campus-branded PDF using PDFKit with headers/footers, page numbers,
+ * formula-safe text cells, and an embedded QR verification stamp!
+ */
+async function generateBrandedPdfReport({
+  title = 'Institutional Attendance Report',
+  columns = [],
+  rows = [],
+  campusId = null,
+  filters = {},
+  generatedBy = null,
+  generatedByName = 'System',
+  basePublicUrl = ''
+}) {
+  const branding = await resolveCampusBranding(campusId);
+  const reportId = `RPT-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
+  const generatedAt = new Date();
+
+  const sanitizedRows = rows.map((row) =>
+    columns.map((col) => String(sanitizeExportCell(row[col.key])))
+  );
+  const payloadHash = sha256Hex(
+    JSON.stringify({
+      reportId,
+      title,
+      campus: branding.name,
+      columns: columns.map((c) => c.key),
+      rows: sanitizedRows
+    })
+  );
+
+  const verifyPath = `/api/v1/reports/verify/${reportId}?hash=${payloadHash}`;
+  const verifyUrl = basePublicUrl ? `${basePublicUrl.replace(/\/$/, '')}${verifyPath}` : verifyPath;
+  const qrPngBuffer = await QRCode.toBuffer(verifyUrl, {
+    type: 'png',
+    width: 110,
+    margin: 1
+  });
+
+  const buffer = await new Promise((resolve, reject) => {
+    const doc = new PDFDocument({
+      size: 'A4',
+      layout: 'landscape',
+      margin: 40,
+      bufferPages: true
+    });
+    const chunks = [];
+    doc.on('data', (chunk) => chunks.push(chunk));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+
+    const pageWidth = doc.page.width - 80;
+
+    // Header banner + QR Verification Stamp
+    doc.rect(40, 32, pageWidth, 64).fill('#1e3a8a');
+    doc
+      .fillColor('#ffffff')
+      .fontSize(16)
+      .font('Helvetica-Bold')
+      .text(`${branding.name} (${branding.code})`, 54, 44, { width: pageWidth - 130 });
+    doc
+      .fontSize(10)
+      .font('Helvetica')
+      .text(
+        `${String(sanitizeExportCell(title))}  |  Academic Year: ${branding.academicYear}  |  Generated: ${generatedAt.toISOString().slice(0, 16).replace('T', ' ')} UTC`,
+        54,
+        66,
+        { width: pageWidth - 130 }
+      );
+    doc
+      .fontSize(8)
+      .text(`Report ID: ${reportId}  |  Payload SHA-256: ${payloadHash.slice(0, 24)}...`, 54, 80, {
+        width: pageWidth - 130
+      });
+
+    // QR stamp top-right
+    doc.rect(doc.page.width - 108, 34, 60, 60).fill('#ffffff');
+    doc.image(qrPngBuffer, doc.page.width - 106, 36, { width: 56, height: 56 });
+
+    doc.fillColor('#0f172a').moveDown(3);
+    let y = 112;
+
+    const colWidths = columns.map(
+      (c) => c.pdfWidth || Math.floor(pageWidth / Math.max(1, columns.length))
+    );
+
+    const drawTableHeader = () => {
+      doc.rect(40, y, pageWidth, 22).fill('#4f46e5');
+      let x = 44;
+      doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(8.5);
+      columns.forEach((col, i) => {
+        doc.text(String(sanitizeExportCell(col.header)), x, y + 6, {
+          width: colWidths[i] - 6,
+          ellipsis: true
+        });
+        x += colWidths[i];
+      });
+      y += 24;
+    };
+
+    drawTableHeader();
+
+    doc.font('Helvetica').fontSize(8);
+    sanitizedRows.forEach((vals, rowIdx) => {
+      if (y > doc.page.height - 75) {
+        doc.addPage();
+        y = 48;
+        drawTableHeader();
+        doc.font('Helvetica').fontSize(8);
+      }
+
+      if (rowIdx % 2 === 1) {
+        doc.rect(40, y - 2, pageWidth, 18).fill('#f8fafc');
+      }
+      doc.fillColor('#0f172a');
+      let x = 44;
+      vals.forEach((v, i) => {
+        doc.text(String(v), x, y + 2, { width: colWidths[i] - 6, ellipsis: true });
+        x += colWidths[i];
+      });
+      y += 18;
+    });
+
+    // Stamp page numbers & verification footer on every buffered page
+    const range = doc.bufferedPageRange();
+    for (let i = range.start; i < range.start + range.count; i++) {
+      doc.switchToPage(i);
+      const footerY = doc.page.height - 32;
+      doc
+        .strokeColor('#cbd5e1')
+        .moveTo(40, footerY - 6)
+        .lineTo(doc.page.width - 40, footerY - 6)
+        .stroke();
+      doc
+        .fillColor('#475569')
+        .font('Helvetica')
+        .fontSize(7.5)
+        .text(
+          `Verified Report ${reportId} | Verify: ${verifyPath} | Generated by ${sanitizeExportCell(generatedByName)}`,
+          40,
+          footerY,
+          { width: pageWidth - 90 }
+        );
+      doc.text(`Page ${i + 1} of ${range.count}`, doc.page.width - 120, footerY, {
+        width: 80,
+        align: 'right'
+      });
+    }
+
+    doc.end();
+  });
+
+  const fileHash = sha256Hex(buffer);
+  const record = await ReportVerification.create({
+    reportId,
+    campusId: branding.campusId,
+    campusName: branding.name,
+    title: String(title).slice(0, 200),
+    format: 'pdf',
+    sha256Hash: fileHash,
+    payloadHash,
+    rowCount: sanitizedRows.length,
+    filters,
+    generatedBy,
+    generatedByName,
+    generatedAt
+  });
+
+  return {
+    buffer,
+    reportId,
+    sha256Hash: fileHash,
+    payloadHash,
+    verifyUrl,
+    verifyPath,
+    verification: record
+  };
+}
+
+/**
+ * Public tamper-detection verifier for QR verification stamps.
+ */
+async function verifyReportIntegrity(reportId, providedHash = '') {
+  const cleanId = String(reportId || '')
+    .trim()
+    .toUpperCase();
+  const rec = await ReportVerification.findOne({ reportId: cleanId }).lean();
+  if (!rec) {
+    return {
+      found: false,
+      verified: false,
+      tampered: true,
+      reason: 'Report ID not found in institutional verification registry.'
+    };
+  }
+
+  const cleanProvided = String(providedHash || '')
+    .trim()
+    .toLowerCase();
+  if (cleanProvided) {
+    const matches =
+      cleanProvided === rec.payloadHash.toLowerCase() ||
+      cleanProvided === rec.sha256Hash.toLowerCase();
+    if (!matches) {
+      return {
+        found: true,
+        verified: false,
+        tampered: true,
+        reason: 'Cryptographic hash mismatch — report content may have been altered.',
+        report: {
+          reportId: rec.reportId,
+          campusName: rec.campusName,
+          title: rec.title,
+          format: rec.format,
+          generatedAt: rec.generatedAt
+        }
+      };
+    }
+  }
+
+  return {
+    found: true,
+    verified: true,
+    tampered: false,
+    reason: 'Authentic report verified against institutional SHA-256 registry.',
+    report: {
+      reportId: rec.reportId,
+      campusName: rec.campusName,
+      title: rec.title,
+      format: rec.format,
+      rowCount: rec.rowCount,
+      generatedByName: rec.generatedByName,
+      generatedAt: rec.generatedAt,
+      payloadHash: rec.payloadHash,
+      sha256Hash: rec.sha256Hash
+    }
+  };
+}
+
+module.exports = {
+  sanitizeExportCell,
+  generateBrandedXlsxReport,
+  generateBrandedPdfReport,
+  verifyReportIntegrity
+};

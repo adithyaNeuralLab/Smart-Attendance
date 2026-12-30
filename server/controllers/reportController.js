@@ -11,8 +11,20 @@ const { calculatePercentage, getAttendanceStatus } = require('../utils/attendanc
 const { toCsv } = require('../utils/csvExporter');
 const jobQueue = require('../services/jobQueue');
 const { JOB_NAMES, REPORT_EXPORT_DIR } = require('../services/jobProcessors');
+const {
+  generateBrandedXlsxReport,
+  generateBrandedPdfReport,
+  verifyReportIntegrity
+} = require('../services/reportExportEngine');
 
-async function computeReportDataset({ department, semester, section, subjectId, startDate, endDate }) {
+async function computeReportDataset({
+  department,
+  semester,
+  section,
+  subjectId,
+  startDate,
+  endDate
+}) {
   const studentFilter = {};
   if (department && typeof department === 'string') studentFilter.department = department.trim();
   if (semester !== undefined && semester !== '' && !Number.isNaN(Number(semester))) {
@@ -29,8 +41,10 @@ async function computeReportDataset({ department, semester, section, subjectId, 
   }
   if (startDate || endDate) {
     recordMatch.dateString = {};
-    if (startDate && isValidDateString(String(startDate))) recordMatch.dateString.$gte = String(startDate).trim();
-    if (endDate && isValidDateString(String(endDate))) recordMatch.dateString.$lte = String(endDate).trim();
+    if (startDate && isValidDateString(String(startDate)))
+      recordMatch.dateString.$gte = String(startDate).trim();
+    if (endDate && isValidDateString(String(endDate)))
+      recordMatch.dateString.$lte = String(endDate).trim();
     if (Object.keys(recordMatch.dateString).length === 0) delete recordMatch.dateString;
   }
 
@@ -104,7 +118,9 @@ exports.getReportSummary = async (req, res, next) => {
     if (section) subjectFilter.section = section.trim().toUpperCase();
     if (subjectId) subjectFilter._id = subjectId;
 
-    const subjects = await Subject.find(subjectFilter).populate('teacherId', 'name email').sort({ subjectCode: 1 });
+    const subjects = await Subject.find(subjectFilter)
+      .populate('teacherId', 'name email')
+      .sort({ subjectCode: 1 });
     const subjectIds = subjects.map((s) => s._id);
 
     const sessionCounts = await AttendanceSession.aggregate([
@@ -126,7 +142,12 @@ exports.getReportSummary = async (req, res, next) => {
     });
 
     const subjectSummary = subjects.map((s) => {
-      const sc = subjMap[s._id.toString()] || { sessions: 0, totalPresent: 0, totalAbsent: 0, totalLeave: 0 };
+      const sc = subjMap[s._id.toString()] || {
+        sessions: 0,
+        totalPresent: 0,
+        totalAbsent: 0,
+        totalLeave: 0
+      };
       const pct = calculatePercentage(sc.totalPresent, sc.totalAbsent);
       return {
         _id: s._id,
@@ -145,8 +166,12 @@ exports.getReportSummary = async (req, res, next) => {
     });
 
     const totalStudents = studentsReport.length;
-    const eligibleStudents = studentsReport.filter((s) => s.percentage >= 75 && s.eligibleClasses > 0).length;
-    const defaultersCount = studentsReport.filter((s) => s.percentage < 75 && s.eligibleClasses > 0).length;
+    const eligibleStudents = studentsReport.filter(
+      (s) => s.percentage >= 75 && s.eligibleClasses > 0
+    ).length;
+    const defaultersCount = studentsReport.filter(
+      (s) => s.percentage < 75 && s.eligibleClasses > 0
+    ).length;
     const counted = studentsReport.filter((s) => s.eligibleClasses > 0);
     const overallAvg =
       counted.length > 0
@@ -244,7 +269,15 @@ exports.exportCsvReport = async (req, res, next) => {
 // @access  Private (Teacher or Admin)
 exports.enqueueAsyncReportExport = async (req, res, next) => {
   try {
-    const { department, semester, section, subjectId, startDate, endDate, onlyLow = false } = req.body || {};
+    const {
+      department,
+      semester,
+      section,
+      subjectId,
+      startDate,
+      endDate,
+      onlyLow = false
+    } = req.body || {};
 
     if (subjectId && !isValidObjectId(String(subjectId))) {
       return res.status(400).json({ success: false, message: 'Invalid subjectId parameter.' });
@@ -298,12 +331,147 @@ exports.downloadAsyncReportExport = async (req, res, next) => {
     const safeFile = path.basename(run.result.filename);
     const fullPath = path.join(REPORT_EXPORT_DIR, safeFile);
     if (!fs.existsSync(fullPath)) {
-      return res.status(404).json({ success: false, message: 'Generated CSV file is no longer available on disk.' });
+      return res
+        .status(404)
+        .json({ success: false, message: 'Generated CSV file is no longer available on disk.' });
     }
 
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${safeFile}"`);
     res.sendFile(fullPath);
+  } catch (err) {
+    next(err);
+  }
+};
+
+const BRANDED_REPORT_COLUMNS = [
+  { header: 'USN', key: 'usn', width: 16, pdfWidth: 82 },
+  { header: 'Student Name', key: 'name', width: 24, pdfWidth: 115 },
+  { header: 'Department', key: 'department', width: 26, pdfWidth: 130 },
+  { header: 'Sem', key: 'semester', width: 8, pdfWidth: 35 },
+  { header: 'Sec', key: 'section', width: 8, pdfWidth: 35 },
+  { header: 'Eligible', key: 'eligibleClasses', width: 10, pdfWidth: 48 },
+  { header: 'Present', key: 'present', width: 10, pdfWidth: 48 },
+  { header: 'Absent', key: 'absent', width: 10, pdfWidth: 48 },
+  { header: 'Leave', key: 'leave', width: 10, pdfWidth: 42 },
+  { header: 'Attendance %', key: 'percentageLabel', width: 14, pdfWidth: 68 },
+  { header: 'Status', key: 'status', width: 16, pdfWidth: 90 }
+];
+
+// @desc    Export campus-branded, formula-safe XLSX workbook (ExcelJS) with Verification sheet
+// @route   GET /api/v1/reports/export/xlsx
+// @access  Private (Teacher or Admin)
+exports.exportXlsxReport = async (req, res, next) => {
+  try {
+    const { department, semester, section, subjectId, startDate, endDate, onlyLow } = req.query;
+    if (subjectId && !isValidObjectId(String(subjectId))) {
+      return res.status(400).json({ success: false, message: 'Invalid subjectId parameter.' });
+    }
+
+    let rowsData = await computeReportDataset({
+      department,
+      semester,
+      section,
+      subjectId,
+      startDate,
+      endDate
+    });
+    if (onlyLow === 'true') {
+      rowsData = rowsData.filter((r) => r.percentage < 75 && r.eligibleClasses > 0);
+    }
+    const formatted = rowsData.map((r) => ({ ...r, percentageLabel: `${r.percentage}%` }));
+    const basePublicUrl = `${req.protocol}://${req.get('host')}`;
+
+    const out = await generateBrandedXlsxReport({
+      title:
+        onlyLow === 'true' ? 'Low-Attendance Defaulters Report' : 'Institutional Attendance Report',
+      columns: BRANDED_REPORT_COLUMNS,
+      rows: formatted,
+      campusId: req.user.campusId || null,
+      filters: { department, semester, section, subjectId, startDate, endDate, onlyLow },
+      generatedBy: req.user._id,
+      generatedByName: req.user.name,
+      basePublicUrl
+    });
+
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    );
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="attendance-report-${out.reportId}.xlsx"`
+    );
+    res.setHeader('X-Report-Id', out.reportId);
+    res.setHeader('X-Report-Hash', out.payloadHash);
+    res.setHeader('X-Report-Verify-Url', out.verifyPath);
+    res.status(200).send(out.buffer);
+  } catch (err) {
+    next(err);
+  }
+};
+
+// @desc    Export campus-branded PDF (PDFKit) with headers/footers, page numbers & QR verification stamp
+// @route   GET /api/v1/reports/export/pdf
+// @access  Private (Teacher or Admin)
+exports.exportPdfReport = async (req, res, next) => {
+  try {
+    const { department, semester, section, subjectId, startDate, endDate, onlyLow } = req.query;
+    if (subjectId && !isValidObjectId(String(subjectId))) {
+      return res.status(400).json({ success: false, message: 'Invalid subjectId parameter.' });
+    }
+
+    let rowsData = await computeReportDataset({
+      department,
+      semester,
+      section,
+      subjectId,
+      startDate,
+      endDate
+    });
+    if (onlyLow === 'true') {
+      rowsData = rowsData.filter((r) => r.percentage < 75 && r.eligibleClasses > 0);
+    }
+    const formatted = rowsData.map((r) => ({ ...r, percentageLabel: `${r.percentage}%` }));
+    const basePublicUrl = `${req.protocol}://${req.get('host')}`;
+
+    const out = await generateBrandedPdfReport({
+      title:
+        onlyLow === 'true' ? 'Low-Attendance Defaulters Report' : 'Institutional Attendance Report',
+      columns: BRANDED_REPORT_COLUMNS,
+      rows: formatted,
+      campusId: req.user.campusId || null,
+      filters: { department, semester, section, subjectId, startDate, endDate, onlyLow },
+      generatedBy: req.user._id,
+      generatedByName: req.user.name,
+      basePublicUrl
+    });
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="attendance-report-${out.reportId}.pdf"`
+    );
+    res.setHeader('X-Report-Id', out.reportId);
+    res.setHeader('X-Report-Hash', out.payloadHash);
+    res.setHeader('X-Report-Verify-Url', out.verifyPath);
+    res.status(200).send(out.buffer);
+  } catch (err) {
+    next(err);
+  }
+};
+
+// @desc    Public QR Report Authenticity & Tamper Detection Verification Endpoint
+// @route   GET /api/v1/reports/verify/:reportId
+// @access  Public
+exports.verifyExportedReport = async (req, res, next) => {
+  try {
+    const result = await verifyReportIntegrity(req.params.reportId, req.query.hash || '');
+    const statusCode = !result.found ? 404 : result.tampered ? 409 : 200;
+    res.status(statusCode).json({
+      success: result.verified,
+      ...result
+    });
   } catch (err) {
     next(err);
   }

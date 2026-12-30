@@ -7,6 +7,13 @@
 }
 
 @media print {
+  @page {
+    size: A4 landscape;
+    margin: 12mm;
+  }
+
+  .no-print,
+  #aiAssistantRoot,
   .sidebar,
   .top-header,
   .page-actions,
@@ -18,6 +25,13 @@
   .mobile-toggle,
   .pagination-bar {
     display: none !important;
+  }
+
+  #naacRegisterPrintArea {
+    display: block !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
   }
 
   .main-wrapper {

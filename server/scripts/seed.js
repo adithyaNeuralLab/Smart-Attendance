@@ -46,6 +46,9 @@ const PtmSlot = require('../models/PtmSlot');
 const PushSubscription = require('../models/PushSubscription');
 const NotificationPreference = require('../models/NotificationPreference');
 const NotificationTemplate = require('../models/NotificationTemplate');
+const ReportTemplate = require('../models/ReportTemplate');
+const ReportVerification = require('../models/ReportVerification');
+const ScheduledReportSubscription = require('../models/ScheduledReportSubscription');
 const { DEFAULT_SCHEDULES } = require('../services/cronScheduler');
 const { DEFAULT_BADGE_DEFINITIONS } = require('../utils/engagementMath');
 const { DEFAULT_GRADE_BANDS } = require('../models/GradeScale');
@@ -101,7 +104,10 @@ const seedData = async (shouldDisconnect = true) => {
       PtmSlot.deleteMany({}),
       PushSubscription.deleteMany({}),
       NotificationPreference.deleteMany({}),
-      NotificationTemplate.deleteMany({})
+      NotificationTemplate.deleteMany({}),
+      ReportTemplate.deleteMany({}),
+      ReportVerification.deleteMany({}),
+      ScheduledReportSubscription.deleteMany({})
     ]);
 
     // 0. Create Main Campus & Default Eligibility Rule
@@ -629,14 +635,24 @@ const seedData = async (shouldDisconnect = true) => {
         const teacherObj = teacherDocs.find((t) => t._id.equals(subj.teacherId));
         const markedByUserId = teacherObj ? teacherObj.userId : adminUser._id;
 
+        const subjIdx = subjectDocs.findIndex((s) => s._id.equals(subj._id));
+        const periodNum = ((subjIdx + dayAgo) % 6) + 1;
+        const startHr = periodNum <= 4 ? 8 + periodNum : 9 + periodNum;
+        const delayMin = (subjIdx * 3 + (dayAgo % 4)) % 11;
+
         const session = new AttendanceSession({
           subjectId: subj._id,
+          campusId: mainCampus._id,
           date: dateObj,
           dateString,
           department: subj.department,
           semester: subj.semester,
           section: subj.section,
           markedBy: markedByUserId,
+          periodNumber: periodNum,
+          scheduledStartTime: `${String(startHr).padStart(2, '0')}:00`,
+          room: `Block-A ${301 + subjIdx}`,
+          startDelayMinutes: delayMin,
           remarks: `Regular lecture session for ${subj.subjectCode}`
         });
 
@@ -1248,6 +1264,26 @@ const seedData = async (shouldDisconnect = true) => {
         updatedBy: adminUser._id
       }
     ]);
+
+    const defaultRptTpl = await ReportTemplate.create({
+      name: 'Weekly CSE Attendance Compliance Report',
+      createdBy: adminUser._id,
+      filters: { department: 'Computer Science & Engineering', semester: '5' },
+      groupBy: 'department',
+      scheduleFrequency: 'weekly'
+    });
+
+    await ScheduledReportSubscription.create({
+      campusId: mainCampus._id,
+      templateId: defaultRptTpl._id,
+      templateName: defaultRptTpl.name,
+      subscriberId: adminUser._id,
+      subscriberName: adminUser.name,
+      recipientEmail: 'hod.cse@college.edu',
+      frequency: 'weekly',
+      format: 'pdf',
+      enabled: true
+    });
 
     await AuditLog.create({
       actorId: adminUser._id,

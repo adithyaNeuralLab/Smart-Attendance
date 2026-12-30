@@ -45,6 +45,7 @@
         label: 'Intelligence & Reports',
         items: [
           { href: 'insights.html', icon: 'fa-brain', label: 'AI & Institutional Insights' },
+          { href: 'analytics-lab.html', icon: 'fa-chart-area', label: 'Analytics Lab & NAAC' },
           {
             href: 'model-lab.html',
             icon: 'fa-flask',

@@ -20,6 +20,10 @@ const attendanceSessionSchema = new mongoose.Schema(
     presentCount: { type: Number, default: 0 },
     absentCount: { type: Number, default: 0 },
     leaveCount: { type: Number, default: 0 },
+    scheduledStartTime: { type: String, default: '' }, // HH:MM
+    periodNumber: { type: Number, default: null }, // 1..8
+    room: { type: String, trim: true, default: '' },
+    startDelayMinutes: { type: Number, default: 0 },
     remarks: { type: String, default: '' },
     // Digital Register Signing (Faculty & HoD verification)
     signedByFaculty: {

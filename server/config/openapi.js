@@ -13,7 +13,8 @@ const PUBLIC_AUTH_PATHS = new Set([
   'POST /auth/setup-admin',
   'POST /auth/logout',
   'GET /notifications/stream',
-  'GET /realtime/stream'
+  'GET /realtime/stream',
+  'GET /reports/verify/{reportId}'
 ]);
 
 const OPERATION_OVERRIDES = {
@@ -574,6 +575,46 @@ const OPERATION_OVERRIDES = {
   'POST /comm/templates/preview': {
     summary:
       'Preview localized notification template with variable substitution and EN fallback (Admin)'
+  },
+
+  // Analytics Lab, Branded XLSX/PDF Exports, QR Verification & NAAC/NBA Register
+  'GET /analytics-lab/overview': {
+    summary:
+      'Attendance calendar heatmap, weekday x period matrix, cohort trends, 5 operational dashboards & next-week class-size forecast'
+  },
+  'GET /analytics-lab/drilldown': {
+    summary:
+      'Server-side paginated student drill-down list filtered by chart bar click (RBAC & campus scoped)'
+  },
+  'GET /analytics-lab/student-profile/{studentId}': {
+    summary:
+      'RBAC & campus-scoped student drill-down profile with personal calendar heatmap and risk breakdown'
+  },
+  'GET /analytics-lab/naac-register': {
+    summary:
+      'Print-ready NAAC/NBA attendance register matrix with course metadata and signature blocks'
+  },
+  'GET /analytics-lab/scheduled-reports': {
+    summary: 'List saved ReportTemplate scheduled PDF/XLSX email subscriptions'
+  },
+  'POST /analytics-lab/scheduled-reports': {
+    summary:
+      'Subscribe a saved ReportTemplate to daily/weekly/monthly email delivery with PDF or XLSX attachment'
+  },
+  'POST /analytics-lab/scheduled-reports/{id}/run-now': {
+    summary: 'Dispatch a scheduled PDF/XLSX report job immediately'
+  },
+  'GET /reports/export/xlsx': {
+    summary:
+      'Export campus-branded, formula-safe XLSX workbook (ExcelJS) with cryptographic verification sheet'
+  },
+  'GET /reports/export/pdf': {
+    summary:
+      'Export campus-branded PDF (PDFKit) with headers/footers, page numbers & embedded QR verification stamp'
+  },
+  'GET /reports/verify/{reportId}': {
+    summary:
+      'Public cryptographic authenticity & tamper-detection endpoint linked from report QR verification stamps'
   }
 };
 
@@ -750,6 +791,11 @@ const buildOpenApiSpec = () => ({
       name: 'Communications, Push & i18n',
       description:
         'Targeted announcements with receipts/acknowledgements, moderated two-way messaging, PTM scheduler with .ics export, real VAPID Web Push, notification preferences with quiet hours, EN/HI/KN i18n, and India DLT template manager'
+    },
+    {
+      name: 'Analytics Lab & NAAC Register',
+      description:
+        'Calendar & weekday-x-period heatmaps, 5 operational dashboards, next-week class-size forecast, server-side paginated drill-down, scheduled PDF/XLSX reports, branded QR-verified exports, and print-ready NAAC/NBA attendance register'
     }
   ],
   components: {

@@ -122,6 +122,20 @@ flowchart LR
 - **Multi-Language i18n (`client/js/core/i18n.js`, `client/locales/{en,hi,kn}.json`, `server/utils/serverI18n.js`)**: Live language switching across **English**, **Hindi (`हिन्दी`)**, and **Kannada (`ಕನ್ನಡ`)** with automatic English fallback and localized server notifications (zero hard-coded UI strings in new pages).
 - **Admin Template Manager with India TRAI DLT Support (`templates.html`, `NotificationTemplate`)**: Manage localized Email/SMS/WhatsApp templates with `{{variable}}` interpolation, live preview, and validated 12–20 digit India TRAI DLT Template & Entity IDs.
 
+### 15. Analytics Lab, Operational Dashboards, Branded PDF/XLSX Exports & NAAC/NBA Register (`analytics-lab.html`, `insights.html`)
+- **Attendance Heatmaps & Cohort Trends (`analyticsLabEngine.js`)**: Daily calendar heatmaps per class/student, **Weekday $\times$ Period matrix** (`Mon–Sat` $\times$ `P1–P6`) per department, and weekly cohort attendance trends with `IntersectionObserver` lazy-loaded charts.
+- **5 Operational Dashboards**:
+  1. **Faculty Punctuality & Session-Start Delay** (average delay minutes, on-time `%`)
+  2. **Classroom / Lab Utilization & Occupancy**
+  3. **Subject Difficulty vs. Attendance** (`100 - avgMarks%` vs attendance `%`)
+  4. **First-Hour vs. Mid-Day vs. Last-Hour Drop Analysis**
+  5. **Dropout-Risk Cohort Funnel** (`Enrolled` $\to$ `Watchlist` $\to$ `<75%` $\to$ `<65%` $\to$ `Urgent <65% & Marks <60%`)
+- **Explainable Next-Week Class-Size Forecast**: Uses historical weekday seasonality blended with the `AcademicEvent` holiday calendar to predict expected attendance per day (automatically forecasting `0` classes on institutional holidays).
+- **Click-to-Drill-Down (Server-Side Paginated)**: Clicking chart bars filters a server-paginated student list (`GET /api/v1/analytics-lab/drilldown`) $\to$ click any student to inspect their RBAC & campus-scoped profile and personal calendar heatmap.
+- **Scheduled PDF/XLSX Report Subscriptions (`ScheduledReportSubscription`)**: Subscribe any saved `ReportTemplate` to `daily`, `weekly`, or `monthly` background job delivery (`report.scheduled.dispatch`) with real PDF or XLSX attachments.
+- **Branded Export Engine with Public QR Verification (`reportExportEngine.js`)**: Generates formula-injection-safe **XLSX (`exceljs`)** and **PDF (`pdfkit`)** reports with campus branding, headers/footers, page numbers, and an embedded **QR Verification Stamp** linking to public `GET /api/v1/reports/verify/:reportId?hash=<sha256>` with tamper detection (`409` on hash mismatch).
+- **Print-Ready NAAC / NBA Attendance Register**: Dedicated A4 landscape print layout (`@media print`) with institutional header, ordered date columns (`P`/`A`/`L`), eligibility summary, and Faculty/HoD/Principal signature blocks.
+
 ---
 
 ## Security & Vulnerability Hardening
@@ -150,12 +164,12 @@ smart-attendance-system/
 ├── server/
 │   ├── config/                    # env.js, db.js, openapi.js (OpenAPI 3.0.3 spec)
 │   ├── middleware/                # security.js, validate.js, authMiddleware.js, idempotency.js, requestLogger.js, errorHandler.js
-│   ├── services/                  # jobQueue.js (BullMQ/in-process), jobProcessors.js, cronScheduler.js, cacheService.js, webPushService.js, aiAssistantService.js, aiGuardrails.js, badgeService.js, eligibilityService.js, notificationService.js
-│   ├── utils/                     # AppError, logger (pino), fraudEngine, faceEmbedding, engagementMath, marksMath, logisticRegression, commUtils, serverI18n, attendanceMath, predictionEngine, cryptoSecurity, geoUtils, eventBus, csvExporter, auditLogger
-│   ├── models/                    # 44 Mongoose models (User, Student, Campus, Announcement, MessageThread, PtmSlot, PushSubscription, NotificationPreference, NotificationTemplate, MlModelVersion, AiPolicySettings, Assessment, MarkEntry, GradeScale, SemesterResult, Badge, StudentBadge, StudentGoal, FaceEmbedding, LivenessChallenge, FraudAlert, FraudSettings, JobRun, CronSchedule, IdempotencyRecord, etc.)
-│   ├── controllers/               # auth, attendance, attendanceMode, biometric, fraud, engagement, marks, ai, comm, timetable, insights, governance, leave, parent, notification, system, job, student, teacher, subject, analytics, report, audit
+│   ├── services/                  # jobQueue.js (BullMQ/in-process), jobProcessors.js, cronScheduler.js, cacheService.js, reportExportEngine.js (exceljs + pdfkit + QR), webPushService.js, aiAssistantService.js, aiGuardrails.js, badgeService.js, eligibilityService.js, notificationService.js
+│   ├── utils/                     # AppError, logger (pino), fraudEngine, faceEmbedding, engagementMath, marksMath, logisticRegression, commUtils, serverI18n, analyticsLabEngine, attendanceMath, predictionEngine, cryptoSecurity, geoUtils, eventBus, csvExporter, auditLogger
+│   ├── models/                    # 46 Mongoose models (User, Student, Campus, ReportVerification, ScheduledReportSubscription, Announcement, MessageThread, PtmSlot, PushSubscription, NotificationPreference, NotificationTemplate, MlModelVersion, AiPolicySettings, Assessment, MarkEntry, GradeScale, SemesterResult, Badge, StudentBadge, StudentGoal, FaceEmbedding, LivenessChallenge, FraudAlert, FraudSettings, JobRun, CronSchedule, IdempotencyRecord, etc.)
+│   ├── controllers/               # auth, attendance, attendanceMode, biometric, fraud, engagement, marks, ai, comm, analyticsLab, timetable, insights, governance, leave, parent, notification, system, job, student, teacher, subject, analytics, report, audit
 │   ├── routes/                    # apiV1Router.js + modular Express routers mounted under /api/v1 and /api
-│   ├── scripts/seed.js            # Repeatable demo dataset + announcements, PTM slots, DLT templates, archived semesters, baseline ML model, grade scale, assessments, marks, badges, cron schedules & fraud policy seeder
+│   ├── scripts/seed.js            # Repeatable demo dataset + scheduled reports, announcements, PTM slots, DLT templates, archived semesters, baseline ML model, grade scale, assessments, marks, badges, cron schedules & fraud policy seeder
 │   ├── app.js
 │   └── server.js
 ├── tests/
@@ -170,7 +184,8 @@ smart-attendance-system/
 │   ├── engagement_planner.test.js # What-If projection math, recovery plan holidays, streaks/freezes, 5 badge rules, opt-in anonymized leaderboard privacy & zero-PII recap tests
 │   ├── marks_assessments.test.js  # Grade scale edge cases, SGPA/CGPA, marks lock (423), RBAC & peer privacy, correlation Pearson r, AI assessment trend & CSV formula safety tests
 │   ├── ai_layer.test.js           # Tool-call RBAC authorization, prompt-injection & PII redaction, offline mock LLM, SHAP-like risk breakdown, Logistic Regression AUC/metrics & Model Lab tests
-│   └── communications_i18n.test.js # Announcement targeting/receipts, quiet hours, profanity filter & HoD moderation, PTM .ics output, VAPID Web Push, EN/HI/KN locale fallback & India DLT templates tests
+│   ├── communications_i18n.test.js # Announcement targeting/receipts, quiet hours, profanity filter & HoD moderation, PTM .ics output, VAPID Web Push, EN/HI/KN locale fallback & India DLT templates tests
+│   └── analytics_exports.test.js  # Aggregation fixtures (heatmaps/dashboards/holiday forecast), ExcelJS/PDFKit formula sanitization, public QR verify tamper detection, paginated drill-down, NAAC register & scheduled report jobs tests
 ├── .github/workflows/ci.yml       # GitHub Actions CI (install, lint, test, npm audit --audit-level=high)
 ├── Dockerfile                     # Multi-stage non-root production container
 ├── docker-compose.yml             # App + MongoDB 7 + persistent volumes + healthchecks
@@ -286,7 +301,7 @@ npm audit --audit-level=high
 
 ## Automated Testing & Security Verification
 
-Run all 73 automated unit, API, security, v3.0.0 ecosystem, engineering foundation, async jobs/cache/idempotency, anti-proxy fraud, on-device biometric, student engagement/planner, academic marks/correlation, AI assistant/Model Lab, and communications/Web Push/i18n tests:
+Run all 77 automated unit, API, security, v3.0.0 ecosystem, engineering foundation, async jobs/cache/idempotency, anti-proxy fraud, on-device biometric, student engagement/planner, academic marks/correlation, AI assistant/Model Lab, communications/Web Push/i18n, and analytics/exports/QR-verification tests:
 ```powershell
 npm test
 ```

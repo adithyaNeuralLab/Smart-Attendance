@@ -1,4 +1,4 @@
-const CACHE_NAME = 'smart-attendance-v3.8-shell';
+const CACHE_NAME = 'smart-attendance-v3.9-shell';
 const SHELL_ASSETS = [
   '/login.html',
   '/student-login.html',
@@ -8,6 +8,7 @@ const SHELL_ASSETS = [
   '/attendance.html',
   '/marks.html',
   '/model-lab.html',
+  '/analytics-lab.html',
   '/communications.html',
   '/templates.html',
   '/face-kiosk.html',
@@ -44,6 +45,7 @@ const SHELL_ASSETS = [
   '/js/pages/planner.js',
   '/js/pages/marks.js',
   '/js/pages/model-lab.js',
+  '/js/pages/analytics-lab.js',
   '/js/pages/communications.js',
   '/js/pages/templates.js'
 ];

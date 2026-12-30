@@ -58,6 +58,17 @@ const DEFAULT_SCHEDULES = [
     timezone: env.CRON_TIMEZONE,
     enabled: true,
     payload: { sendReminders: true }
+  },
+  {
+    key: 'daily_scheduled_reports',
+    name: 'Daily Scheduled PDF/XLSX Report Subscriptions',
+    description:
+      'Generates branded PDF/XLSX attachments for active saved ReportTemplate subscriptions and emails recipients.',
+    jobName: JOB_NAMES.SCHEDULED_REPORT_DISPATCH,
+    cronExpression: '0 8 * * *',
+    timezone: env.CRON_TIMEZONE,
+    enabled: true,
+    payload: {}
   }
 ];
 

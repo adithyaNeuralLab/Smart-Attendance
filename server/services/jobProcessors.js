@@ -12,6 +12,9 @@ const AttendanceRecord = require('../models/AttendanceRecord');
 const LeaveRequest = require('../models/LeaveRequest');
 const EligibilityRule = require('../models/EligibilityRule');
 const BackupRecord = require('../models/BackupRecord');
+const ReportTemplate = require('../models/ReportTemplate');
+const ScheduledReportSubscription = require('../models/ScheduledReportSubscription');
+const { generateBrandedXlsxReport, generateBrandedPdfReport } = require('./reportExportEngine');
 
 const { calculatePercentage, getAttendanceStatus } = require('../utils/attendanceMath');
 const { predictStudentTrajectory } = require('../utils/predictionEngine');
@@ -32,7 +35,8 @@ const JOB_NAMES = Object.freeze({
   REPORT_EXPORT: 'report.export',
   BACKUP_CREATE: 'backup.create',
   AI_RISK_RECALCULATE: 'ai.risk.recalculate',
-  BADGES_AWARD: 'badges.award'
+  BADGES_AWARD: 'badges.award',
+  SCHEDULED_REPORT_DISPATCH: 'report.scheduled.dispatch'
 });
 
 /**
@@ -447,6 +451,130 @@ async function processBadgesAward(payload = {}) {
   });
 }
 
+/**
+ * 7. Scheduled Report Subscriptions -> Generate Branded PDF/XLSX Attachment & Email Notification
+ */
+async function processScheduledReportDispatch(payload = {}) {
+  const filter = { enabled: true };
+  if (payload.subscriptionId) filter._id = payload.subscriptionId;
+  if (payload.frequency) filter.frequency = payload.frequency;
+  if (payload.campusId) filter.$or = [{ campusId: payload.campusId }, { campusId: null }];
+
+  const subs = await ScheduledReportSubscription.find(filter);
+  fs.mkdirSync(REPORT_EXPORT_DIR, { recursive: true });
+
+  const dispatched = [];
+  for (const sub of subs) {
+    const template = await ReportTemplate.findById(sub.templateId).lean();
+    if (!template) continue;
+
+    const stFilter = {};
+    if (template.filters?.department) stFilter.department = template.filters.department;
+    if (template.filters?.semester) stFilter.semester = Number(template.filters.semester);
+    if (template.filters?.section)
+      stFilter.section = String(template.filters.section).toUpperCase();
+
+    const students = await Student.find(stFilter).select('-passwordHash').sort({ usn: 1 }).lean();
+    const agg = await AttendanceRecord.aggregate([
+      { $match: { studentId: { $in: students.map((s) => s._id) } } },
+      {
+        $group: {
+          _id: '$studentId',
+          present: { $sum: { $cond: [{ $eq: ['$status', 'Present'] }, 1, 0] } },
+          absent: { $sum: { $cond: [{ $eq: ['$status', 'Absent'] }, 1, 0] } },
+          leave: { $sum: { $cond: [{ $eq: ['$status', 'Leave'] }, 1, 0] } }
+        }
+      }
+    ]);
+    const aggMap = new Map(agg.map((a) => [String(a._id), a]));
+    const rows = students.map((st) => {
+      const a = aggMap.get(String(st._id)) || { present: 0, absent: 0, leave: 0 };
+      const pct = calculatePercentage(a.present, a.absent);
+      return {
+        usn: st.usn,
+        name: st.name,
+        department: st.department,
+        semester: st.semester,
+        section: st.section,
+        present: a.present,
+        absent: a.absent,
+        leave: a.leave,
+        percentage: `${pct}%`,
+        status: getAttendanceStatus(pct)
+      };
+    });
+
+    const cols = [
+      { header: 'USN', key: 'usn', width: 16, pdfWidth: 85 },
+      { header: 'Student Name', key: 'name', width: 24, pdfWidth: 130 },
+      { header: 'Department', key: 'department', width: 26, pdfWidth: 150 },
+      { header: 'Sem', key: 'semester', width: 8, pdfWidth: 40 },
+      { header: 'Sec', key: 'section', width: 8, pdfWidth: 40 },
+      { header: 'Present', key: 'present', width: 10, pdfWidth: 55 },
+      { header: 'Absent', key: 'absent', width: 10, pdfWidth: 55 },
+      { header: 'Attendance %', key: 'percentage', width: 14, pdfWidth: 75 },
+      { header: 'Status', key: 'status', width: 16, pdfWidth: 110 }
+    ];
+
+    const out =
+      sub.format === 'xlsx'
+        ? await generateBrandedXlsxReport({
+            title: `Scheduled Report: ${template.name}`,
+            columns: cols,
+            rows,
+            campusId: sub.campusId || null,
+            filters: template.filters || {},
+            generatedBy: sub.subscriberId,
+            generatedByName: sub.subscriberName || 'Scheduled Job'
+          })
+        : await generateBrandedPdfReport({
+            title: `Scheduled Report: ${template.name}`,
+            columns: cols,
+            rows,
+            campusId: sub.campusId || null,
+            filters: template.filters || {},
+            generatedBy: sub.subscriberId,
+            generatedByName: sub.subscriberName || 'Scheduled Job'
+          });
+
+    const filename = `scheduled-${out.reportId}.${sub.format}`;
+    const fullPath = path.join(REPORT_EXPORT_DIR, filename);
+    fs.writeFileSync(fullPath, out.buffer);
+
+    sub.lastDispatchedAt = new Date();
+    sub.lastReportId = out.reportId;
+    sub.lastAttachmentPath = filename;
+    sub.lastStatus = 'sent';
+    await sub.save();
+
+    await ReportTemplate.findByIdAndUpdate(template._id, { $set: { lastRunAt: new Date() } });
+
+    await deliverNotificationNow({
+      recipientId: sub.subscriberId,
+      recipientRole: 'admin',
+      recipientName: sub.subscriberName,
+      recipientContact: sub.recipientEmail,
+      channels: ['email', 'inApp'],
+      category: 'Digest',
+      title: `Scheduled ${sub.format.toUpperCase()} Report: ${template.name}`,
+      message: `Attached ${filename} (${rows.length} rows). Verify authenticity: ${out.verifyPath}`
+    });
+
+    dispatched.push({
+      subscriptionId: sub._id,
+      reportId: out.reportId,
+      format: sub.format,
+      filename,
+      verifyPath: out.verifyPath
+    });
+  }
+
+  return {
+    dispatchedCount: dispatched.length,
+    dispatched
+  };
+}
+
 function registerAllJobProcessors() {
   jobQueue.registerProcessor(JOB_NAMES.NOTIFICATION_DISPATCH, processNotificationDispatch);
   jobQueue.registerProcessor(JOB_NAMES.DIGEST_GENERATE, processDigestGenerate);
@@ -454,6 +582,7 @@ function registerAllJobProcessors() {
   jobQueue.registerProcessor(JOB_NAMES.BACKUP_CREATE, processBackupCreate);
   jobQueue.registerProcessor(JOB_NAMES.AI_RISK_RECALCULATE, processAiRiskRecalculate);
   jobQueue.registerProcessor(JOB_NAMES.BADGES_AWARD, processBadgesAward);
+  jobQueue.registerProcessor(JOB_NAMES.SCHEDULED_REPORT_DISPATCH, processScheduledReportDispatch);
 }
 
 module.exports = {
@@ -466,5 +595,6 @@ module.exports = {
   processReportExport,
   processBackupCreate,
   processAiRiskRecalculate,
-  processBadgesAward
+  processBadgesAward,
+  processScheduledReportDispatch
 };

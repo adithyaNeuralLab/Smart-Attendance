@@ -4,6 +4,8 @@ let allPredictions = [];
 let deptChartInstance = null;
 let subjectChartInstance = null;
 let scatterChartInstance = null;
+const pendingChartPayloads = {};
+let insightsLazyObserver = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
   const user = requireAuth();
@@ -30,6 +32,29 @@ document.addEventListener('DOMContentLoaded', async () => {
       loadInstitutionalOverview();
     }
   });
+
+  if (typeof IntersectionObserver === 'function') {
+    insightsLazyObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          const id = entry.target.id;
+          if (id === 'deptChart' && pendingChartPayloads.byDept) {
+            mountDeptChart(pendingChartPayloads.byDept);
+          } else if (id === 'subjectChart' && pendingChartPayloads.bySubject) {
+            mountSubjectChart(pendingChartPayloads.bySubject);
+          } else if (id === 'attendanceMarksScatterChart' && pendingChartPayloads.scatter) {
+            mountScatterChart(pendingChartPayloads.scatter);
+          }
+        });
+      },
+      { rootMargin: '100px' }
+    );
+    ['deptChart', 'subjectChart', 'attendanceMarksScatterChart'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) insightsLazyObserver.observe(el);
+    });
+  }
 
   await Promise.all([
     loadInstitutionalOverview(),
@@ -177,48 +202,70 @@ async function loadComparative() {
 }
 
 function renderCharts(byDept, bySubject) {
+  pendingChartPayloads.byDept = byDept;
+  pendingChartPayloads.bySubject = bySubject;
+  mountDeptChart(byDept);
+  mountSubjectChart(bySubject);
+}
+
+function mountDeptChart(byDept) {
   if (typeof window.Chart !== 'function') return;
-
   const deptCanvas = document.getElementById('deptChart');
-  if (deptCanvas) {
-    if (deptChartInstance) deptChartInstance.destroy();
-    deptChartInstance = new window.Chart(deptCanvas.getContext('2d'), {
-      type: 'bar',
-      data: {
-        labels: byDept.map((d) => d.label),
-        datasets: [
-          {
-            label: 'Attendance %',
-            data: byDept.map((d) => d.percentage),
-            backgroundColor: '#4f46e5',
-            borderRadius: 6
+  if (!deptCanvas) return;
+  if (deptChartInstance) deptChartInstance.destroy();
+  deptChartInstance = new window.Chart(deptCanvas.getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: byDept.map((d) => d.label),
+      datasets: [
+        {
+          label: 'Attendance %',
+          data: byDept.map((d) => d.percentage),
+          backgroundColor: '#4f46e5',
+          borderRadius: 6
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: { y: { min: 0, max: 100 } },
+      onClick: (_ev, elements) => {
+        if (!elements.length) return;
+        const dept = byDept[elements[0].index]?.label;
+        if (dept) {
+          const sel = document.getElementById('predDeptFilter');
+          if (sel) {
+            sel.value = dept;
+            renderPredictionsTable();
           }
-        ]
-      },
-      options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 100 } } }
-    });
-  }
+        }
+      }
+    }
+  });
+}
 
+function mountSubjectChart(bySubject) {
+  if (typeof window.Chart !== 'function') return;
   const subjCanvas = document.getElementById('subjectChart');
-  if (subjCanvas) {
-    if (subjectChartInstance) subjectChartInstance.destroy();
-    const topSubjects = bySubject.slice(0, 8);
-    subjectChartInstance = new window.Chart(subjCanvas.getContext('2d'), {
-      type: 'bar',
-      data: {
-        labels: topSubjects.map((s) => s.subjectCode),
-        datasets: [
-          {
-            label: 'Subject Avg %',
-            data: topSubjects.map((s) => s.percentage),
-            backgroundColor: '#10b981',
-            borderRadius: 6
-          }
-        ]
-      },
-      options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 100 } } }
-    });
-  }
+  if (!subjCanvas) return;
+  if (subjectChartInstance) subjectChartInstance.destroy();
+  const topSubjects = bySubject.slice(0, 8);
+  subjectChartInstance = new window.Chart(subjCanvas.getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: topSubjects.map((s) => s.subjectCode),
+      datasets: [
+        {
+          label: 'Subject Avg %',
+          data: topSubjects.map((s) => s.percentage),
+          backgroundColor: '#10b981',
+          borderRadius: 6
+        }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 100 } } }
+  });
 }
 
 function renderFacultyAndYoY(byFaculty, yoy) {
@@ -380,6 +427,11 @@ async function loadCorrelationAnalytics() {
 }
 
 function renderScatterChart(points) {
+  pendingChartPayloads.scatter = points;
+  mountScatterChart(points);
+}
+
+function mountScatterChart(points) {
   const canvas = document.getElementById('attendanceMarksScatterChart');
   if (!canvas || typeof window.Chart !== 'function') return;
   if (scatterChartInstance) scatterChartInstance.destroy();

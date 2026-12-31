@@ -5,6 +5,7 @@ const swaggerUi = require('swagger-ui-express');
 const env = require('./config/env');
 const errorHandler = require('./middleware/errorHandler');
 const { requestIdMiddleware, httpLogger } = require('./middleware/requestLogger');
+const { brotliOrGzipCompression } = require('./middleware/compressionMiddleware');
 const {
   securityHeaders,
   additionalHeaders,
@@ -20,7 +21,9 @@ const { AppError, ERROR_CODES } = require('./utils/AppError');
 const app = express();
 
 app.disable('x-powered-by');
+app.set('etag', 'strong');
 app.use(requestIdMiddleware);
+app.use(brotliOrGzipCompression);
 app.use(securityHeaders);
 app.use(additionalHeaders);
 app.use(corsMiddleware);
@@ -64,7 +67,13 @@ if (env.ENABLE_API_DOCS) {
 const clientPath = process.env.CLIENT_STATIC_DIR
   ? path.resolve(process.env.CLIENT_STATIC_DIR)
   : path.join(__dirname, '../client');
-app.use(express.static(clientPath));
+app.use(
+  express.static(clientPath, {
+    etag: true,
+    lastModified: true,
+    maxAge: env.NODE_ENV === 'production' ? '1d' : 0
+  })
+);
 
 // Canonical versioned API router (/api/v1)
 const apiRouter = createApiRouter();

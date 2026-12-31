@@ -136,6 +136,14 @@ flowchart LR
 - **Branded Export Engine with Public QR Verification (`reportExportEngine.js`)**: Generates formula-injection-safe **XLSX (`exceljs`)** and **PDF (`pdfkit`)** reports with campus branding, headers/footers, page numbers, and an embedded **QR Verification Stamp** linking to public `GET /api/v1/reports/verify/:reportId?hash=<sha256>` with tamper detection (`409` on hash mismatch).
 - **Print-Ready NAAC / NBA Attendance Register**: Dedicated A4 landscape print layout (`@media print`) with institutional header, ordered date columns (`P`/`A`/`L`), eligibility summary, and Faculty/HoD/Principal signature blocks.
 
+### 16. WebAuthn Passkeys, Advanced PWA, Offline Conflict Diff, Mobile-First UX, Capacitor Android APK & Low-Bandwidth Mode
+- **WebAuthn / Passkey Login (`@simplewebauthn/server`, `Credential`, `client/js/core/webauthn.js`)**: Register fingerprint/Face ID passkeys in `settings.html` and sign in passwordlessly from `student-login.html` or `teacher-login.html` with monotonic signature-counter replay defence; account recovery remains preserved via 2FA and Email OTP.
+- **PWA Upgrades (`manifest.webmanifest`, `sw.js`, `client/js/core/pwa-ux.js`)**: Custom **Install App** prompt UX (`beforeinstallprompt`), **Background Sync API** (`sync-offline-attendance`) with fallback to `offline-sync.js`, **Periodic Background Sync** (`refresh-timetable`), 4 manifest `shortcuts`, external `any maskable` icons, and `share_target` routed to `/communications.html`.
+- **Interactive Offline Conflict-Resolution Diff UI (`offline-sync.js`, `attendanceModeController.js`)**: Never silently overwrites server sessions; displays a side-by-side per-student status diff (`Server Status` vs `Local Offline`) and lets faculty pick **Keep Server**, **Overwrite Local**, or **Smart / Custom Merge**.
+- **Mobile-First Redesign (`client/css/mobile.css`, `attendance.html`)**: Fixed thumb-friendly **Student Bottom Navigation Bar**, `>= 44px` touch targets, **Swipe-to-Mark Attendance Cards** (swipe right = Present, swipe left = Absent), **Vibration API haptic feedback**, and full `@media (prefers-reduced-motion: reduce)` support.
+- **Capacitor Android APK Wrapper (`capacitor.config.json`, `client/js/core/capacitor-bridge.js`, `scripts/build-android-apk.js`)**: Package the PWA as a native Android APK with optional `@capacitor-mlkit/barcode-scanning` (native QR scanner) and `@capacitor/push-notifications`.
+- **Low-Bandwidth Mode (`compressionMiddleware.js`, `pwa-ux.js`, `POST /api/v1/system/batch`)**: Server-side **Brotli (`br`) + Gzip** compression, strong **ETag (`304 Not Modified`)** caching, read-only **Request Batching** (up to 10 GET calls in 1 round-trip with RBAC preserved), skeleton loaders, and an image-free **Lite Mode** toggle (auto-enabled on `Save-Data` / `2g`).
+
 ---
 
 ## Security & Vulnerability Hardening
@@ -156,18 +164,19 @@ smart-attendance-system/
 │   ├── manifest.webmanifest       # PWA Web App Manifest
 │   ├── sw.js                      # Service Worker for offline shell & PWA support
 │   ├── css/                       # Modular CSS tokens, layout, components, pages, print
+│   ├── icons/                     # PWA maskable app icons (192x192, 512x512)
 │   ├── locales/                   # JSON i18n catalogs (en.json, hi.json, kn.json)
 │   ├── js/
-│   │   ├── core/                  # api, auth, i18n, ai-assistant, nav, modal, toast, theme, utils, login-security, offline-sync, realtime
-│   │   └── pages/                 # Dedicated page scripts (dashboard, attendance, marks, model-lab, communications, templates, smart-modes, timetable, insights, hod-portal, governance, parent-dashboard, etc.)
+│   │   ├── core/                  # api, auth, webauthn, pwa-ux, capacitor-bridge, i18n, ai-assistant, nav, modal, toast, theme, utils, login-security, offline-sync, realtime
+│   │   └── pages/                 # Dedicated page scripts (dashboard, attendance, marks, model-lab, analytics-lab, communications, templates, smart-modes, timetable, insights, hod-portal, governance, parent-dashboard, etc.)
 │   └── *.html                     # Portals for Admin, HoD, Faculty, Student, and Parent
 ├── server/
 │   ├── config/                    # env.js, db.js, openapi.js (OpenAPI 3.0.3 spec)
-│   ├── middleware/                # security.js, validate.js, authMiddleware.js, idempotency.js, requestLogger.js, errorHandler.js
+│   ├── middleware/                # security.js, compressionMiddleware.js (Brotli+Gzip), validate.js, authMiddleware.js, idempotency.js, requestLogger.js, errorHandler.js
 │   ├── services/                  # jobQueue.js (BullMQ/in-process), jobProcessors.js, cronScheduler.js, cacheService.js, reportExportEngine.js (exceljs + pdfkit + QR), webPushService.js, aiAssistantService.js, aiGuardrails.js, badgeService.js, eligibilityService.js, notificationService.js
 │   ├── utils/                     # AppError, logger (pino), fraudEngine, faceEmbedding, engagementMath, marksMath, logisticRegression, commUtils, serverI18n, analyticsLabEngine, attendanceMath, predictionEngine, cryptoSecurity, geoUtils, eventBus, csvExporter, auditLogger
-│   ├── models/                    # 46 Mongoose models (User, Student, Campus, ReportVerification, ScheduledReportSubscription, Announcement, MessageThread, PtmSlot, PushSubscription, NotificationPreference, NotificationTemplate, MlModelVersion, AiPolicySettings, Assessment, MarkEntry, GradeScale, SemesterResult, Badge, StudentBadge, StudentGoal, FaceEmbedding, LivenessChallenge, FraudAlert, FraudSettings, JobRun, CronSchedule, IdempotencyRecord, etc.)
-│   ├── controllers/               # auth, attendance, attendanceMode, biometric, fraud, engagement, marks, ai, comm, analyticsLab, timetable, insights, governance, leave, parent, notification, system, job, student, teacher, subject, analytics, report, audit
+│   ├── models/                    # 47 Mongoose models (User, Student, Campus, Credential, ReportVerification, ScheduledReportSubscription, Announcement, MessageThread, PtmSlot, PushSubscription, NotificationPreference, NotificationTemplate, MlModelVersion, AiPolicySettings, Assessment, MarkEntry, GradeScale, SemesterResult, Badge, StudentBadge, StudentGoal, FaceEmbedding, LivenessChallenge, FraudAlert, FraudSettings, JobRun, CronSchedule, IdempotencyRecord, etc.)
+│   ├── controllers/               # auth, webauthn, attendance, attendanceMode, biometric, fraud, engagement, marks, ai, comm, analyticsLab, timetable, insights, governance, leave, parent, notification, system, job, student, teacher, subject, analytics, report, audit
 │   ├── routes/                    # apiV1Router.js + modular Express routers mounted under /api/v1 and /api
 │   ├── scripts/seed.js            # Repeatable demo dataset + scheduled reports, announcements, PTM slots, DLT templates, archived semesters, baseline ML model, grade scale, assessments, marks, badges, cron schedules & fraud policy seeder
 │   ├── app.js
@@ -185,7 +194,9 @@ smart-attendance-system/
 │   ├── marks_assessments.test.js  # Grade scale edge cases, SGPA/CGPA, marks lock (423), RBAC & peer privacy, correlation Pearson r, AI assessment trend & CSV formula safety tests
 │   ├── ai_layer.test.js           # Tool-call RBAC authorization, prompt-injection & PII redaction, offline mock LLM, SHAP-like risk breakdown, Logistic Regression AUC/metrics & Model Lab tests
 │   ├── communications_i18n.test.js # Announcement targeting/receipts, quiet hours, profanity filter & HoD moderation, PTM .ics output, VAPID Web Push, EN/HI/KN locale fallback & India DLT templates tests
-│   └── analytics_exports.test.js  # Aggregation fixtures (heatmaps/dashboards/holiday forecast), ExcelJS/PDFKit formula sanitization, public QR verify tamper detection, paginated drill-down, NAAC register & scheduled report jobs tests
+│   ├── analytics_exports.test.js  # Aggregation fixtures (heatmaps/dashboards/holiday forecast), ExcelJS/PDFKit formula sanitization, public QR verify tamper detection, paginated drill-down, NAAC register & scheduled report jobs tests
+│   └── passkey_pwa_mobile.test.js # WebAuthn Passkey registration/assertion/counter replay with mocked P-256 authenticator, offline conflict diff/merge strategies, Brotli/ETag 304, request batching & PWA/Capacitor tests
+├── capacitor.config.json          # Capacitor Android APK wrapper configuration (BarcodeScanner & PushNotifications)
 ├── .github/workflows/ci.yml       # GitHub Actions CI (install, lint, test, npm audit --audit-level=high)
 ├── Dockerfile                     # Multi-stage non-root production container
 ├── docker-compose.yml             # App + MongoDB 7 + persistent volumes + healthchecks
@@ -241,6 +252,28 @@ A standalone Windows installation folder is provided in **`installer/Smart-Atten
 To rebuild the installer folder from source on Windows:
 ```powershell
 npm run build:installer
+```
+
+---
+
+## Packaging as an Android APK (Capacitor Wrapper)
+
+The PWA web client (`client/`) is pre-configured with [`capacitor.config.json`](capacitor.config.json) and [`client/js/core/capacitor-bridge.js`](client/js/core/capacitor-bridge.js) for native Android packaging with optional native Barcode/QR scanning and FCM Push Notifications:
+
+```bash
+# 1. Validate Capacitor configuration and PWA assets
+node scripts/build-android-apk.js --check
+
+# 2. Install Capacitor & native plugins (requires Android Studio / JDK 17+)
+npm install -D @capacitor/cli
+npm install @capacitor/core @capacitor/android @capacitor/push-notifications @capacitor-mlkit/barcode-scanning
+
+# 3. Initialize Android project & sync client/ web bundle
+npx cap add android
+npm run build:android
+
+# 4. Build Debug or Release APK via Gradle
+cd android && ./gradlew assembleDebug
 ```
 
 ---
@@ -301,7 +334,7 @@ npm audit --audit-level=high
 
 ## Automated Testing & Security Verification
 
-Run all 77 automated unit, API, security, v3.0.0 ecosystem, engineering foundation, async jobs/cache/idempotency, anti-proxy fraud, on-device biometric, student engagement/planner, academic marks/correlation, AI assistant/Model Lab, communications/Web Push/i18n, and analytics/exports/QR-verification tests:
+Run all 80 automated unit, API, security, v3.0.0 ecosystem, engineering foundation, async jobs/cache/idempotency, anti-proxy fraud, on-device biometric, student engagement/planner, academic marks/correlation, AI assistant/Model Lab, communications/Web Push/i18n, analytics/exports/QR-verification, and WebAuthn/PWA/offline-conflict tests:
 ```powershell
 npm test
 ```

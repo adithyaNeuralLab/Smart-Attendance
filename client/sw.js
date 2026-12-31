@@ -1,4 +1,5 @@
-const CACHE_NAME = 'smart-attendance-v3.9-shell';
+const CACHE_NAME = 'smart-attendance-v3.10-shell';
+const TIMETABLE_CACHE = 'smart-attendance-timetable-v1';
 const SHELL_ASSETS = [
   '/login.html',
   '/student-login.html',
@@ -16,6 +17,8 @@ const SHELL_ASSETS = [
   '/planner.html',
   '/fraud-review.html',
   '/jobs.html',
+  '/icons/icon-192.svg',
+  '/icons/icon-512.svg',
   '/locales/en.json',
   '/locales/hi.json',
   '/locales/kn.json',
@@ -25,6 +28,7 @@ const SHELL_ASSETS = [
   '/css/layout.css',
   '/css/components.css',
   '/css/pages.css',
+  '/css/mobile.css',
   '/css/print.css',
   '/js/core/theme-init.js',
   '/js/core/theme.js',
@@ -33,6 +37,9 @@ const SHELL_ASSETS = [
   '/js/core/modal.js',
   '/js/core/api.js',
   '/js/core/auth.js',
+  '/js/core/webauthn.js',
+  '/js/core/pwa-ux.js',
+  '/js/core/capacitor-bridge.js',
   '/js/core/i18n.js',
   '/js/core/ai-assistant.js',
   '/js/core/nav.js',
@@ -58,12 +65,11 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
+  const keep = new Set([CACHE_NAME, TIMETABLE_CACHE]);
   event.waitUntil(
     caches
       .keys()
-      .then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-      )
+      .then((keys) => Promise.all(keys.filter((k) => !keep.has(k)).map((k) => caches.delete(k))))
   );
   self.clients.claim();
 });
@@ -87,6 +93,34 @@ self.addEventListener('fetch', (event) => {
       })
       .catch(() => caches.match(event.request))
   );
+});
+
+// Background Sync API: wakes clients to flush offline attendance queue cleanly
+self.addEventListener('sync', (event) => {
+  if (event.tag === 'sync-offline-attendance') {
+    event.waitUntil(
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientsArr) => {
+        clientsArr.forEach((client) => {
+          client.postMessage({ type: 'BACKGROUND_SYNC_FLUSH', tag: event.tag });
+        });
+      })
+    );
+  }
+});
+
+// Periodic Background Sync API: refreshes cached timetable metadata in background
+self.addEventListener('periodicsync', (event) => {
+  if (event.tag === 'refresh-timetable') {
+    event.waitUntil(
+      caches.open(TIMETABLE_CACHE).then((cache) =>
+        fetch('/manifest.webmanifest')
+          .then((resp) => {
+            if (resp && resp.ok) cache.put('/timetable-sync-heartbeat', resp.clone());
+          })
+          .catch(() => {})
+      )
+    );
+  }
 });
 
 // Real Web Push (VAPID) Service Worker Event Handlers

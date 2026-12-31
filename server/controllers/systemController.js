@@ -167,11 +167,65 @@ const getSystemInfo = async (req, res) => {
   });
 };
 
+/**
+ * POST /api/v1/system/batch - Low-bandwidth read-only request batching (up to 10 GET calls)
+ * Preserves caller Authorization, RBAC, and campus scope by looping back to this server instance.
+ */
+const executeBatchRequests = async (req, res, next) => {
+  try {
+    const items = Array.isArray(req.body?.requests) ? req.body.requests : [];
+    if (items.length === 0 || items.length > 10) {
+      return res.status(400).json({
+        success: false,
+        message: 'Provide between 1 and 10 read-only GET requests to batch.'
+      });
+    }
+
+    const baseOrigin = `${req.protocol}://${req.get('host')}`;
+    const authHeader = req.headers.authorization || '';
+
+    const results = await Promise.all(
+      items.map(async (item, idx) => {
+        const id = String(item?.id || idx);
+        const rawPath = String(item?.path || '').trim();
+        // Allow only relative /api/v1/... paths (prevent SSRF & recursion)
+        if (
+          !rawPath.startsWith('/api/v1/') ||
+          rawPath.includes('..') ||
+          rawPath.startsWith('/api/v1/system/batch') ||
+          /^https?:/i.test(rawPath)
+        ) {
+          return { id, status: 400, body: { success: false, message: 'Invalid batch path.' } };
+        }
+        try {
+          const resp = await fetch(`${baseOrigin}${rawPath}`, {
+            method: 'GET',
+            headers: {
+              ...(authHeader ? { Authorization: authHeader } : {}),
+              Accept: 'application/json'
+            }
+          });
+          const ct = resp.headers.get('content-type') || '';
+          const body = ct.includes('application/json') ? await resp.json() : await resp.text();
+          return { id, status: resp.status, body };
+        } catch (err) {
+          return { id, status: 502, body: { success: false, message: err.message } };
+        }
+      })
+    );
+
+    res.status(200).json({ success: true, count: results.length, results });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   getLiveness,
   getReadiness,
   getApiHealth,
   getSystemInfo,
+  executeBatchRequests,
   checkDiskHealth,
   checkMongoHealth
 };

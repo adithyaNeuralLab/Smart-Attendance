@@ -147,6 +147,9 @@
               <button type="button" id="markAllAbsentBtn" class="btn btn-secondary btn-sm">
                 <i class="fas fa-times-circle" style="color:var(--danger-color);" aria-hidden="true"></i> All Absent
               </button>
+              <button type="button" id="toggleSwipeModeBtn" class="btn btn-secondary btn-sm">
+                <i class="fas fa-hand-pointer" aria-hidden="true"></i> Swipe Cards Mode
+              </button>
               <button type="button" id="saveAttendanceBtnTop" class="btn btn-primary btn-sm">
                 <i class="fas fa-save" aria-hidden="true"></i> Save Attendance
               </button>
@@ -161,7 +164,9 @@
             <span style="margin-left:auto;">Session %: <strong id="livePercentage" style="color:var(--primary-500);">0%</strong></span>
           </div>
 
-          <div class="table-responsive" tabindex="0" role="region" aria-label="Attendance marking roster">
+          <div id="swipeAttendanceDeck" class="swipe-attendance-deck" style="display:none; padding:12px 16px;" aria-label="Swipe-to-mark student attendance cards"></div>
+
+          <div id="rosterTableWrapper" class="table-responsive" tabindex="0" role="region" aria-label="Attendance marking roster">
             <table class="data-table">
               <thead>
                 <tr>

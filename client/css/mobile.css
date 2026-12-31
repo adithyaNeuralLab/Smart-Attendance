@@ -1,0 +1,178 @@
+/* ====================================================================
+   MOBILE-FIRST REDESIGN, BOTTOM NAV, SWIPE CARDS, LOW-BANDWIDTH & REDUCED MOTION
+   ==================================================================== */
+
+/* Large Touch Targets on Mobile */
+@media (max-width: 768px) {
+  .btn,
+  .form-control,
+  select,
+  .nav-item,
+  .status-pill-btn {
+    min-height: 44px;
+  }
+
+  .btn-sm {
+    min-height: 40px;
+    padding: 8px 14px;
+  }
+
+  body.has-student-bottom-nav .student-dashboard-wrapper,
+  body.has-student-bottom-nav .page-body {
+    padding-bottom: 84px;
+  }
+}
+
+/* Student Mobile Bottom Navigation Bar */
+.mobile-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .mobile-bottom-nav {
+    display: flex;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1030;
+    background: var(--surface-card, #ffffff);
+    border-top: 1px solid var(--border-color, #e2e8f0);
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+    justify-content: space-around;
+    align-items: center;
+    box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.08);
+  }
+
+  .mobile-bottom-nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-width: 56px;
+    min-height: 48px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted, #64748b);
+    text-decoration: none;
+    border-radius: 10px;
+    padding: 4px 8px;
+  }
+
+  .mobile-bottom-nav-item.active {
+    color: var(--primary-600, #2563eb);
+    background: rgba(37, 99, 235, 0.09);
+  }
+
+  .mobile-bottom-nav-item i {
+    font-size: 17px;
+  }
+}
+
+/* PWA Install Prompt Banner */
+.pwa-install-banner {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: 78px;
+  z-index: 1040;
+  max-width: 460px;
+  margin: 0 auto;
+  background: var(--surface-card, #ffffff);
+  color: var(--text-primary, #0f172a);
+  border: 1px solid var(--border-color, #cbd5e1);
+  border-radius: 14px;
+  padding: 12px 16px;
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Swipe-to-Mark Attendance Cards (Faculty Mobile Mode) */
+.swipe-attendance-deck {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.swipe-student-card {
+  position: relative;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--surface-card, #ffffff);
+  border: 2px solid var(--border-color, #e2e8f0);
+  touch-action: pan-y;
+  user-select: none;
+  transition: transform 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.swipe-student-card.swipe-status-present {
+  border-color: var(--success-color, #10b981);
+}
+
+.swipe-student-card.swipe-status-absent {
+  border-color: var(--danger-color, #ef4444);
+}
+
+.swipe-student-card.swipe-status-leave {
+  border-color: var(--warning-color, #f59e0b);
+}
+
+.swipe-card-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* Skeleton Loaders (Low-Bandwidth UX) */
+.skeleton {
+  background: linear-gradient(90deg, rgba(148, 163, 184, 0.16) 25%, rgba(148, 163, 184, 0.28) 50%, rgba(148, 163, 184, 0.16) 75%);
+  background-size: 200% 100%;
+  border-radius: 8px;
+  animation: skeleton-shimmer 1.4s infinite linear;
+}
+
+.skeleton-row {
+  height: 18px;
+  margin: 8px 0;
+  width: 100%;
+}
+
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+/* Low-Bandwidth Image-Free Mode */
+body.low-bandwidth img:not(.essential-qr) {
+  display: none !important;
+}
+
+body.low-bandwidth *,
+body.low-bandwidth *::before,
+body.low-bandwidth *::after {
+  animation: none !important;
+  transition: none !important;
+  box-shadow: none !important;
+}
+
+/* Reduced Motion Accessibility Support */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

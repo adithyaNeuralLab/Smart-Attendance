@@ -12,7 +12,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check server/utils/AppError.js server/utils/logger.js server/middleware/requestLogger.js server/middleware/errorHandler.js server/controllers/systemController.js server/routes/systemRoutes.js server/routes/apiV1Router.js server/config/openapi.js server/app.js server/server.js",
     "test": "node --test tests/*.test.js",
-    "build:installer": "node scripts/build-installer.js"
+    "build:installer": "node scripts/build-installer.js",
+    "build:android": "node scripts/build-android-apk.js"
   },
   "keywords": [
     "attendance",
@@ -25,8 +26,10 @@
   "author": "Adithya Neural Lab",
   "license": "MIT",
   "dependencies": {
+    "@simplewebauthn/server": "^14.2.1",
     "bcryptjs": "^2.4.3",
     "bullmq": "^6.9.0",
+    "compression": "^1.8.2",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "exceljs": "^4.4.0",

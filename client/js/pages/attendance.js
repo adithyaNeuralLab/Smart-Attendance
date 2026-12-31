@@ -5,6 +5,7 @@ let subjectsCache = [];
 let approvedLeavesSet = new Set();
 let selectedSubjectId = null;
 let selectedDate = null;
+let swipeModeActive = false;
 
 function getLocalDateString(d = new Date()) {
   const year = d.getFullYear();
@@ -54,6 +55,58 @@ document.addEventListener('DOMContentLoaded', async () => {
     e.preventDefault();
     markAllStatus('Absent');
   });
+
+  document.getElementById('toggleSwipeModeBtn')?.addEventListener('click', () => {
+    swipeModeActive = !swipeModeActive;
+    const deck = document.getElementById('swipeAttendanceDeck');
+    const tableWrap = document.getElementById('rosterTableWrapper');
+    if (deck) deck.style.display = swipeModeActive ? 'flex' : 'none';
+    if (tableWrap) tableWrap.style.display = swipeModeActive ? 'none' : 'block';
+    const btn = document.getElementById('toggleSwipeModeBtn');
+    if (btn) {
+      btn.innerHTML = swipeModeActive
+        ? '<i class="fas fa-table" aria-hidden="true"></i> Table View'
+        : '<i class="fas fa-hand-pointer" aria-hidden="true"></i> Swipe Cards Mode';
+    }
+    if (swipeModeActive) renderSwipeCards();
+  });
+
+  const swipeDeck = document.getElementById('swipeAttendanceDeck');
+  if (swipeDeck) {
+    let touchStartX = 0;
+    swipeDeck.addEventListener(
+      'touchstart',
+      (e) => {
+        if (e.touches && e.touches[0]) touchStartX = e.touches[0].clientX;
+      },
+      { passive: true }
+    );
+    swipeDeck.addEventListener('touchend', (e) => {
+      const card = e.target.closest('.swipe-student-card');
+      if (!card || !e.changedTouches?.[0]) return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const idx = parseInt(card.dataset.index, 10);
+      if (Number.isNaN(idx)) return;
+      if (dx > 45) {
+        setStudentStatus(idx, 'Present');
+        window.Haptics?.tap();
+        renderSwipeCards();
+      } else if (dx < -45) {
+        setStudentStatus(idx, 'Absent');
+        window.Haptics?.warn();
+        renderSwipeCards();
+      }
+    });
+    swipeDeck.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-swipe-status]');
+      if (!btn) return;
+      const idx = parseInt(btn.dataset.index, 10);
+      if (Number.isNaN(idx)) return;
+      setStudentStatus(idx, btn.dataset.swipeStatus);
+      window.Haptics?.tap();
+      renderSwipeCards();
+    });
+  }
 
   document.getElementById('saveAttendanceBtnTop')?.addEventListener('click', (e) => {
     e.preventDefault();
@@ -208,7 +261,8 @@ async function handleLoadRoster() {
   const btn = document.getElementById('loadSessionBtn');
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = '<span class="spinner" style="width:14px;height:14px;border-width:2px;"></span> Loading...';
+    btn.innerHTML =
+      '<span class="spinner" style="width:14px;height:14px;border-width:2px;"></span> Loading...';
   }
 
   try {
@@ -257,7 +311,11 @@ async function handleLoadRoster() {
       const students = Array.isArray(rosterRes.data) ? rosterRes.data : [];
 
       if (students.length === 0) {
-        showToast('No Students Found', 'No enrolled students found for this subject and section.', 'warning');
+        showToast(
+          'No Students Found',
+          'No enrolled students found for this subject and section.',
+          'warning'
+        );
         if (markingCard) markingCard.style.display = 'none';
         return;
       }
@@ -287,11 +345,16 @@ async function handleLoadRoster() {
     if (markingCard) {
       markingCard.style.display = 'block';
       renderMarkingRoster();
+      if (swipeModeActive) renderSwipeCards();
       updateLiveMetrics();
       setTimeout(() => markingCard.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
     }
 
-    showToast('Roster Loaded', `Loaded ${currentRoster.length} students ready for roll call.`, 'success');
+    showToast(
+      'Roster Loaded',
+      `Loaded ${currentRoster.length} students ready for roll call.`,
+      'success'
+    );
   } catch (err) {
     console.error('Error loading roster:', err);
     showToast('Load Error', err.message || 'Could not load class roster', 'error');
@@ -307,7 +370,9 @@ function renderMarkingRoster() {
   const tbody = document.getElementById('attendanceMarkingBody');
   if (!tbody) return;
 
-  const searchQuery = (document.getElementById('rosterQuickSearch')?.value || '').trim().toLowerCase();
+  const searchQuery = (document.getElementById('rosterQuickSearch')?.value || '')
+    .trim()
+    .toLowerCase();
 
   if (!currentRoster || currentRoster.length === 0) {
     tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--text-muted);">No students in roster.</td></tr>`;
@@ -496,7 +561,11 @@ async function confirmSaveAttendance() {
         records: recordsPayload
       });
       refreshOfflineBadge();
-      showToast('Saved Offline', 'Network unavailable. Session queued locally and will auto-sync on reconnect.', 'warning');
+      showToast(
+        'Saved Offline',
+        'Network unavailable. Session queued locally and will auto-sync on reconnect.',
+        'warning'
+      );
       return;
     }
     showToast('Failed to Save', err.message || 'Error writing attendance to database', 'error');
@@ -624,7 +693,8 @@ async function viewPastSession(sessionId) {
   const body = document.getElementById('sessionViewerBody');
 
   openDialog('sessionViewerDialog');
-  body.innerHTML = '<div style="text-align:center; padding:30px;"><span class="spinner"></span><p>Loading session records...</p></div>';
+  body.innerHTML =
+    '<div style="text-align:center; padding:30px;"><span class="spinner"></span><p>Loading session records...</p></div>';
 
   try {
     const res = await apiFetch(`/attendance/sessions/${encodeURIComponent(sessionId)}`);
@@ -664,8 +734,8 @@ async function viewPastSession(sessionId) {
                   rec.status === 'Present'
                     ? 'badge-success'
                     : rec.status === 'Absent'
-                    ? 'badge-danger'
-                    : 'badge-leave';
+                      ? 'badge-danger'
+                      : 'badge-leave';
                 return `
                   <tr>
                     <td>${i + 1}</td>
@@ -684,4 +754,43 @@ async function viewPastSession(sessionId) {
   } catch (err) {
     body.innerHTML = `<div style="color:var(--danger-color); text-align:center;">Failed to load session details: ${escapeHTML(err.message)}</div>`;
   }
+}
+
+function renderSwipeCards() {
+  const deck = document.getElementById('swipeAttendanceDeck');
+  if (!deck) return;
+  if (!currentRoster || !currentRoster.length) {
+    deck.innerHTML =
+      '<div style="text-align:center; padding:18px; color:var(--text-muted);">No students loaded.</div>';
+    return;
+  }
+
+  deck.innerHTML =
+    '<div style="font-size:12px; color:var(--text-muted); text-align:center;">Swipe right = Present &middot; Swipe left = Absent &middot; Or tap status buttons below</div>' +
+    currentRoster
+      .map((st, idx) => {
+        const cls =
+          st.status === 'Present'
+            ? 'swipe-status-present'
+            : st.status === 'Absent'
+              ? 'swipe-status-absent'
+              : 'swipe-status-leave';
+        return `
+          <div class="swipe-student-card ${cls}" data-index="${idx}">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <div>
+                <strong>${escapeHTML(st.name)}</strong>
+                <div style="font-size:12px; color:var(--text-muted); font-family:monospace;">${escapeHTML(st.usn)}</div>
+              </div>
+              <span class="badge ${st.status === 'Present' ? 'badge-success' : st.status === 'Absent' ? 'badge-danger' : 'badge-warning'}">${escapeHTML(st.status)}</span>
+            </div>
+            <div class="swipe-card-actions">
+              <button type="button" class="btn ${st.status === 'Present' ? 'btn-success' : 'btn-secondary'} btn-sm" data-swipe-status="Present" data-index="${idx}">Present</button>
+              <button type="button" class="btn ${st.status === 'Absent' ? 'btn-danger' : 'btn-secondary'} btn-sm" data-swipe-status="Absent" data-index="${idx}">Absent</button>
+              <button type="button" class="btn ${st.status === 'Leave' ? 'btn-warning' : 'btn-secondary'} btn-sm" data-swipe-status="Leave" data-index="${idx}">Leave</button>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
 }

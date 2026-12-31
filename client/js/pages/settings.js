@@ -41,6 +41,18 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('disable2faBtn')?.addEventListener('click', () => handleToggle2FA(false));
   document.getElementById('notifPrefsForm')?.addEventListener('submit', handleSaveNotifPrefs);
   document.getElementById('refreshSessionsBtn')?.addEventListener('click', loadActiveSessions);
+  document.getElementById('registerPasskeyBtn')?.addEventListener('click', handleRegisterPasskey);
+  document.getElementById('passkeysListContainer')?.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-delete-passkey]');
+    if (!btn) return;
+    try {
+      await apiFetch(`/webauthn/credentials/${btn.dataset.deletePasskey}`, { method: 'DELETE' });
+      showToast('Passkey Removed', 'Device passkey revoked.', 'info');
+      loadRegisteredPasskeys();
+    } catch (err) {
+      showToast('Error', err.message, 'error');
+    }
+  });
 
   document.getElementById('activeSessionsBody')?.addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-revoke-session]');
@@ -67,11 +79,54 @@ document.addEventListener('DOMContentLoaded', () => {
       const fraudCard = document.getElementById('fraudSettingsCard');
       if (fraudCard) fraudCard.style.display = 'block';
       loadFraudThresholdSettings();
-      document.getElementById('settingsFraudForm')?.addEventListener('submit', handleSaveFraudThresholdSettings);
+      document
+        .getElementById('settingsFraudForm')
+        ?.addEventListener('submit', handleSaveFraudThresholdSettings);
     }
   }
   loadActiveSessions();
+  loadRegisteredPasskeys();
 });
+
+async function loadRegisteredPasskeys() {
+  const container = document.getElementById('passkeysListContainer');
+  if (!container) return;
+  try {
+    const res = await apiFetch('/webauthn/credentials');
+    const creds = res.data || [];
+    if (!creds.length) {
+      container.innerHTML =
+        '<span style="color:var(--text-muted);">No passkeys registered yet.</span>';
+      return;
+    }
+    container.innerHTML = creds
+      .map(
+        (c) => `
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 12px; border-radius:8px; background:var(--surface-subtle);">
+          <div>
+            <strong>${escapeHTML(c.deviceName || 'Passkey')}</strong>
+            <span class="badge badge-info" style="margin-left:6px;">${escapeHTML(c.deviceType || 'singleDevice')}</span>
+            <div style="font-size:11px; color:var(--text-muted);">Added ${formatDate(c.createdAt)} · Counter: ${Number(c.counter || 0)}</div>
+          </div>
+          <button type="button" class="btn btn-danger btn-sm" data-delete-passkey="${escapeHTML(c._id)}">Remove</button>
+        </div>`
+      )
+      .join('');
+  } catch (_err) {}
+}
+
+async function handleRegisterPasskey() {
+  if (!window.WebAuthnHelper) return;
+  const label = document.getElementById('passkeyDeviceName')?.value.trim() || 'My Passkey Device';
+  try {
+    const res = await window.WebAuthnHelper.registerPasskey(label);
+    showToast('Passkey Registered', res.message || 'Passkey added.', 'success');
+    document.getElementById('passkeyDeviceName').value = '';
+    loadRegisteredPasskeys();
+  } catch (err) {
+    showToast('Passkey Error', err.message, 'error');
+  }
+}
 
 async function handleProfileUpdate(e) {
   e.preventDefault();
@@ -85,7 +140,9 @@ async function handleProfileUpdate(e) {
     });
     if (res.user) {
       setUser(res.user);
-      document.querySelectorAll('.current-user-name').forEach((el) => (el.textContent = res.user.name));
+      document
+        .querySelectorAll('.current-user-name')
+        .forEach((el) => (el.textContent = res.user.name));
     }
     showToast('Profile Saved', res.message || 'Your profile was updated.', 'success');
   } catch (err) {
@@ -124,7 +181,11 @@ async function handleSetup2FA() {
       box.style.display = 'block';
       box.textContent = `TOTP Secret: ${res.secret}  |  Provisioning URI: ${res.otpauthUrl}`;
     }
-    showToast('2FA Secret Ready', 'Add the TOTP secret to your authenticator app, then click Enable 2FA.', 'info');
+    showToast(
+      '2FA Secret Ready',
+      'Add the TOTP secret to your authenticator app, then click Enable 2FA.',
+      'info'
+    );
   } catch (err) {
     showToast('Error', err.message, 'error');
   }
@@ -168,17 +229,20 @@ async function loadActiveSessions() {
     const res = await apiFetch('/auth/sessions');
     const list = res.data || [];
     if (!list.length) {
-      tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:18px; color:var(--text-muted);">No tracked refresh sessions found.</td></tr>';
+      tbody.innerHTML =
+        '<tr><td colspan="4" style="text-align:center; padding:18px; color:var(--text-muted);">No tracked refresh sessions found.</td></tr>';
       return;
     }
     tbody.innerHTML = list
-      .map((s) => `
+      .map(
+        (s) => `
         <tr>
           <td><small>${escapeHTML(s.userAgent || 'Browser Session')}</small></td>
           <td><code>${escapeHTML(s.ipAddress || '-')}</code></td>
           <td><small>${formatDate(s.lastActiveAt || s.createdAt)}</small></td>
           <td style="text-align:right;"><button type="button" class="btn btn-danger btn-sm" data-revoke-session="${escapeHTML(s._id)}">Revoke</button></td>
-        </tr>`)
+        </tr>`
+      )
       .join('');
   } catch (err) {
     tbody.innerHTML = `<tr><td colspan="4">${escapeHTML(err.message)}</td></tr>`;

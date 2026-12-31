@@ -14,7 +14,9 @@ const PUBLIC_AUTH_PATHS = new Set([
   'POST /auth/logout',
   'GET /notifications/stream',
   'GET /realtime/stream',
-  'GET /reports/verify/{reportId}'
+  'GET /reports/verify/{reportId}',
+  'POST /webauthn/login/options',
+  'POST /webauthn/login/verify'
 ]);
 
 const OPERATION_OVERRIDES = {
@@ -615,6 +617,30 @@ const OPERATION_OVERRIDES = {
   'GET /reports/verify/{reportId}': {
     summary:
       'Public cryptographic authenticity & tamper-detection endpoint linked from report QR verification stamps'
+  },
+
+  // WebAuthn / Passkey Login & Low-Bandwidth Request Batching
+  'POST /webauthn/register/options': {
+    summary: 'Generate WebAuthn Passkey registration options for current user (fingerprint/face)'
+  },
+  'POST /webauthn/register/verify': {
+    summary: 'Verify WebAuthn registration attestation and store Passkey Credential'
+  },
+  'GET /webauthn/credentials': {
+    summary: 'List registered Passkey credentials for current user'
+  },
+  'DELETE /webauthn/credentials/{id}': {
+    summary: 'Revoke a registered Passkey credential (recovery preserved via 2FA/Email OTP)'
+  },
+  'POST /webauthn/login/options': {
+    summary: 'Generate WebAuthn Passkey authentication assertion challenge (public)'
+  },
+  'POST /webauthn/login/verify': {
+    summary: 'Verify WebAuthn Passkey assertion signature, increment counter, and issue JWT session'
+  },
+  'POST /system/batch': {
+    summary:
+      'Low-bandwidth read-only request batching (up to 10 GET /api/v1/* calls in one round-trip)'
   }
 };
 
@@ -796,6 +822,11 @@ const buildOpenApiSpec = () => ({
       name: 'Analytics Lab & NAAC Register',
       description:
         'Calendar & weekday-x-period heatmaps, 5 operational dashboards, next-week class-size forecast, server-side paginated drill-down, scheduled PDF/XLSX reports, branded QR-verified exports, and print-ready NAAC/NBA attendance register'
+    },
+    {
+      name: 'WebAuthn & Passkeys',
+      description:
+        'FIDO2/WebAuthn passkey registration and passwordless fingerprint/face login with monotonic counter replay protection'
     }
   ],
   components: {

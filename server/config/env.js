@@ -114,5 +114,11 @@ module.exports = {
   DEFAULT_LOCALE: String(process.env.DEFAULT_LOCALE || 'en')
     .trim()
     .toLowerCase(),
-  MSG_RATE_LIMIT_MAX: Math.max(5, Number(process.env.MSG_RATE_LIMIT_MAX) || 40)
+  MSG_RATE_LIMIT_MAX: Math.max(5, Number(process.env.MSG_RATE_LIMIT_MAX) || 40),
+
+  // WebAuthn / Passkey Authentication
+  ENABLE_WEBAUTHN: parseBoolean(process.env.ENABLE_WEBAUTHN, true),
+  WEBAUTHN_RP_NAME: process.env.WEBAUTHN_RP_NAME || 'Smart Attendance Ecosystem',
+  WEBAUTHN_RP_ID: process.env.WEBAUTHN_RP_ID || 'localhost',
+  WEBAUTHN_ORIGIN: process.env.WEBAUTHN_ORIGIN || `http://localhost:${PORT}`
 };

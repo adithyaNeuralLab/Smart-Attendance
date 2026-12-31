@@ -83,6 +83,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupHeaderDate();
   injectHeaderThemeToggle();
   injectAiAssistantWidget();
+  injectPwaUx();
 
   document.querySelectorAll('.logout-btn, #headerLogoutBtn, #sidebarLogoutBtn').forEach((btn) => {
     btn.addEventListener('click', handleLogout);
@@ -193,6 +194,16 @@ function injectAiAssistantWidget() {
   }
   const script = document.createElement('script');
   script.src = 'js/core/ai-assistant.js';
+  script.defer = true;
+  document.body.appendChild(script);
+}
+
+function injectPwaUx() {
+  if (window.__pwaUxMounted || document.querySelector('script[src="js/core/pwa-ux.js"]')) {
+    return;
+  }
+  const script = document.createElement('script');
+  script.src = 'js/core/pwa-ux.js';
   script.defer = true;
   document.body.appendChild(script);
 }

@@ -11,7 +11,11 @@ const Campus = require('../models/Campus');
 const FraudAlert = require('../models/FraudAlert');
 const FraudSettings = require('../models/FraudSettings');
 const FaceEmbedding = require('../models/FaceEmbedding');
-const { isValidObjectId, asCleanString, VALID_ATTENDANCE_STATUSES } = require('../middleware/validate');
+const {
+  isValidObjectId,
+  asCleanString,
+  VALID_ATTENDANCE_STATUSES
+} = require('../middleware/validate');
 const { haversineMeters, validateGeofence } = require('../utils/geoUtils');
 const {
   generateRandomToken,
@@ -159,14 +163,16 @@ exports.generateQrSession = async (req, res, next) => {
     }
 
     const policy = await resolveFraudPolicy(subject.campusId || null);
-    const campus = subject.campusId ? await Campus.findById(subject.campusId) : await Campus.findOne({ active: true });
+    const campus = subject.campusId
+      ? await Campus.findById(subject.campusId)
+      : await Campus.findOne({ active: true });
     const fence = {
-      lat: lat !== undefined && lat !== '' ? Number(lat) : campus?.geofence?.lat ?? 13.0306,
-      lng: lng !== undefined && lng !== '' ? Number(lng) : campus?.geofence?.lng ?? 77.5649,
+      lat: lat !== undefined && lat !== '' ? Number(lat) : (campus?.geofence?.lat ?? 13.0306),
+      lng: lng !== undefined && lng !== '' ? Number(lng) : (campus?.geofence?.lng ?? 77.5649),
       radiusMeters:
         radiusMeters !== undefined && radiusMeters !== ''
           ? Math.min(10000, Math.max(20, Number(radiusMeters)))
-          : campus?.geofence?.radiusMeters ?? 500
+          : (campus?.geofence?.radiusMeters ?? 500)
     };
 
     const liveFacultyLoc = {
@@ -288,7 +294,9 @@ exports.rotateQrSession = async (req, res, next) => {
       return res.status(410).json({ success: false, message: 'QR session has expired.' });
     }
     if (!(await ensureSubjectAccess(req.user, qrDoc.subjectId, qrDoc.dateString))) {
-      return res.status(403).json({ success: false, message: 'Not authorized to rotate this QR session.' });
+      return res
+        .status(403)
+        .json({ success: false, message: 'Not authorized to rotate this QR session.' });
     }
 
     if (!qrDoc.rotationSecret) {
@@ -333,7 +341,9 @@ exports.rotateQrSession = async (req, res, next) => {
         qrDoc.proximityCodeExpiresAt <= new Date())
     ) {
       qrDoc.proximityCode = generateNumericOtp(3);
-      qrDoc.proximityCodeExpiresAt = new Date(Date.now() + env.FRAUD_PROXIMITY_CODE_TTL_SECONDS * 1000);
+      qrDoc.proximityCodeExpiresAt = new Date(
+        Date.now() + env.FRAUD_PROXIMITY_CODE_TTL_SECONDS * 1000
+      );
     }
 
     await qrDoc.save();
@@ -365,10 +375,15 @@ exports.scanQrAttendance = async (req, res, next) => {
     const { lat, lng, gpsAccuracy, gpsMocked = false, proximityCode } = req.body;
 
     if (!parsed.tokenId) {
-      return res.status(400).json({ success: false, message: 'QR tokenId or rotating qrPayload is required.' });
+      return res
+        .status(400)
+        .json({ success: false, message: 'QR tokenId or rotating qrPayload is required.' });
     }
 
-    const qrDoc = await QrAttendanceToken.findOne({ tokenId: parsed.tokenId, active: true }).populate('subjectId');
+    const qrDoc = await QrAttendanceToken.findOne({
+      tokenId: parsed.tokenId,
+      active: true
+    }).populate('subjectId');
     if (!qrDoc) {
       return res.status(404).json({ success: false, message: 'Invalid or inactive QR code.' });
     }
@@ -426,7 +441,8 @@ exports.scanQrAttendance = async (req, res, next) => {
         return res.status(410).json({
           success: false,
           code: 'PROXIMITY_CODE_EXPIRED',
-          message: 'The 3-digit proximity challenge code has expired. Ask faculty for the refreshed code.'
+          message:
+            'The 3-digit proximity challenge code has expired. Ask faculty for the refreshed code.'
         });
       }
       if (cleanCode !== qrDoc.proximityCode) {
@@ -444,18 +460,28 @@ exports.scanQrAttendance = async (req, res, next) => {
       Number(req.user.semester) !== Number(subject.semester) ||
       req.user.section !== subject.section
     ) {
-      return res.status(403).json({ success: false, message: 'You are not enrolled in this subject section.' });
+      return res
+        .status(403)
+        .json({ success: false, message: 'You are not enrolled in this subject section.' });
     }
 
     if (qrDoc.usedByStudents.some((id) => String(id) === String(req.user.id))) {
-      return res.status(409).json({ success: false, message: 'Duplicate scan prevented: attendance already marked.' });
+      return res
+        .status(409)
+        .json({ success: false, message: 'Duplicate scan prevented: attendance already marked.' });
     }
 
     let geoResult = { valid: true, distanceMeters: 0 };
     if (qrDoc.requireGeofence) {
       geoResult = validateGeofence(lat, lng, qrDoc.geofence);
       if (!geoResult.valid) {
-        return res.status(403).json({ success: false, message: geoResult.reason, distanceMeters: geoResult.distanceMeters });
+        return res
+          .status(403)
+          .json({
+            success: false,
+            message: geoResult.reason,
+            distanceMeters: geoResult.distanceMeters
+          });
       }
     }
 
@@ -471,7 +497,10 @@ exports.scanQrAttendance = async (req, res, next) => {
     );
 
     const rawSalt = asCleanString(req.body.deviceSalt || req.headers['x-device-salt'] || '', 128);
-    const rawPlatform = asCleanString(req.body.devicePlatform || req.headers['x-device-platform'] || 'web', 80);
+    const rawPlatform = asCleanString(
+      req.body.devicePlatform || req.headers['x-device-platform'] || 'web',
+      80
+    );
     const rawExplicitFp = asCleanString(
       req.body.deviceFingerprint || req.headers['x-device-fingerprint'] || '',
       128
@@ -684,7 +713,9 @@ exports.rfidTapCheckin = async (req, res, next) => {
     const { subjectId, date } = req.body;
 
     if (!rfidUid || !subjectId || !isValidObjectId(String(subjectId))) {
-      return res.status(400).json({ success: false, message: 'Valid rfidUid and subjectId are required.' });
+      return res
+        .status(400)
+        .json({ success: false, message: 'Valid rfidUid and subjectId are required.' });
     }
 
     const subject = await Subject.findById(subjectId);
@@ -697,7 +728,12 @@ exports.rfidTapCheckin = async (req, res, next) => {
 
     const student = await Student.findOne({ rfidUid });
     if (!student) {
-      return res.status(404).json({ success: false, message: `No student registered with Smart Card UID '${rfidUid}'.` });
+      return res
+        .status(404)
+        .json({
+          success: false,
+          message: `No student registered with Smart Card UID '${rfidUid}'.`
+        });
     }
 
     const session = await getOrCreateDailySession({
@@ -724,7 +760,12 @@ exports.rfidTapCheckin = async (req, res, next) => {
     );
 
     const counts = await recalculateSessionCounts(session._id);
-    eventBus.broadcast('attendance_updated', { sessionId: session._id, subjectCode: subject.subjectCode, dateString, ...counts });
+    eventBus.broadcast('attendance_updated', {
+      sessionId: session._id,
+      subjectCode: subject.subjectCode,
+      dateString,
+      ...counts
+    });
 
     res.status(200).json({
       success: true,
@@ -754,7 +795,9 @@ exports.updateBiometricConsent = async (req, res, next) => {
           'biometricConsent.consented': consented,
           'biometricConsent.consentedAt': consented ? new Date() : null,
           'biometricConsent.revokedAt': consented ? null : new Date(),
-          'biometricConsent.method': ['Face', 'WebAuthn', 'None'].includes(method) ? method : 'Face',
+          'biometricConsent.method': ['Face', 'WebAuthn', 'None'].includes(method)
+            ? method
+            : 'Face',
           'biometricConsent.enrolled': consented ? undefined : false,
           'biometricConsent.faceDescriptorHash': consented ? sha256Hex(descriptorSample) : ''
         }
@@ -764,7 +807,9 @@ exports.updateBiometricConsent = async (req, res, next) => {
 
     res.status(200).json({
       success: true,
-      message: consented ? 'Biometric consent enabled.' : 'Biometric consent revoked and template erased.',
+      message: consented
+        ? 'Biometric consent enabled.'
+        : 'Biometric consent revoked and template erased.',
       biometricConsent: student.biometricConsent
     });
   } catch (err) {
@@ -827,11 +872,14 @@ exports.verifyBiometricCheckin = async (req, res, next) => {
   try {
     const { status } = req.body;
     if (!['Verified', 'Rejected'].includes(status)) {
-      return res.status(400).json({ success: false, message: 'Status must be Verified or Rejected.' });
+      return res
+        .status(400)
+        .json({ success: false, message: 'Status must be Verified or Rejected.' });
     }
 
     const item = await BiometricCheckin.findById(req.params.id).populate('subjectId');
-    if (!item) return res.status(404).json({ success: false, message: 'Check-in record not found.' });
+    if (!item)
+      return res.status(404).json({ success: false, message: 'Check-in record not found.' });
 
     item.status = status;
     item.verifiedBy = req.user._id;
@@ -863,7 +911,9 @@ exports.verifyBiometricCheckin = async (req, res, next) => {
       await recalculateSessionCounts(session._id);
     }
 
-    res.status(200).json({ success: true, message: `Biometric check-in ${status.toLowerCase()}.`, data: item });
+    res
+      .status(200)
+      .json({ success: true, message: `Biometric check-in ${status.toLowerCase()}.`, data: item });
   } catch (err) {
     next(err);
   }
@@ -874,7 +924,9 @@ exports.syncOfflineSessions = async (req, res, next) => {
   try {
     const { sessions = [] } = req.body;
     if (!Array.isArray(sessions) || sessions.length === 0) {
-      return res.status(400).json({ success: false, message: 'Provide an array of offline sessions to sync.' });
+      return res
+        .status(400)
+        .json({ success: false, message: 'Provide an array of offline sessions to sync.' });
     }
 
     const synced = [];
@@ -883,7 +935,16 @@ exports.syncOfflineSessions = async (req, res, next) => {
 
     for (const item of sessions) {
       try {
-        const { clientSyncId, subjectId, date, records, remarks, overwriteOnConflict = false } = item;
+        const {
+          clientSyncId,
+          subjectId,
+          date,
+          records,
+          resolvedRecords,
+          remarks,
+          overwriteOnConflict = false,
+          resolutionStrategy = overwriteOnConflict ? 'local' : 'check'
+        } = item;
         if (!subjectId || !isValidObjectId(String(subjectId)) || !Array.isArray(records)) {
           errors.push({ clientSyncId, message: 'Invalid subjectId or records.' });
           continue;
@@ -900,15 +961,123 @@ exports.syncOfflineSessions = async (req, res, next) => {
         }
 
         const existing = await AttendanceSession.findOne({ subjectId: subject._id, dateString });
-        if (existing && existing.clientSyncId !== clientSyncId && !overwriteOnConflict) {
+        const hasConflict = Boolean(existing && existing.clientSyncId !== clientSyncId);
+
+        if (hasConflict && resolutionStrategy === 'check' && !overwriteOnConflict) {
+          const serverRecs = await AttendanceRecord.find({ sessionId: existing._id })
+            .populate('studentId', 'usn name')
+            .lean();
+          const serverMap = new Map(
+            serverRecs.map((r) => [
+              String(r.studentId?._id || r.studentId),
+              {
+                usn: r.studentId?.usn || '',
+                name: r.studentId?.name || '',
+                status: r.status
+              }
+            ])
+          );
+          const localMap = new Map(
+            records
+              .filter((r) => isValidObjectId(String(r.studentId)))
+              .map((r) => [String(r.studentId), r.status])
+          );
+          const allStudentIds = [...new Set([...serverMap.keys(), ...localMap.keys()])];
+          const missingIds = allStudentIds.filter((id) => !serverMap.has(id));
+          const extraStudents = missingIds.length
+            ? await Student.find({ _id: { $in: missingIds } })
+                .select('_id usn name')
+                .lean()
+            : [];
+          const extraMap = new Map(extraStudents.map((s) => [String(s._id), s]));
+
+          const diffRows = allStudentIds.map((sid) => {
+            const sv = serverMap.get(sid);
+            const ex = extraMap.get(sid);
+            const serverStatus = sv ? sv.status : 'Unmarked';
+            const localStatus = localMap.get(sid) || 'Unmarked';
+            return {
+              studentId: sid,
+              usn: sv?.usn || ex?.usn || '',
+              name: sv?.name || ex?.name || 'Student',
+              serverStatus,
+              localStatus,
+              differs: serverStatus !== localStatus
+            };
+          });
+
           conflicts.push({
             clientSyncId,
+            sessionId: existing._id,
+            subjectId: subject._id,
             subjectCode: subject.subjectCode,
+            subjectName: subject.subjectName,
             dateString,
             serverUpdatedAt: existing.updatedAt,
-            message: 'Session already exists on server for this date.'
+            summary: {
+              totalStudents: diffRows.length,
+              differingCount: diffRows.filter((d) => d.differs).length,
+              serverPresent: diffRows.filter((d) => d.serverStatus === 'Present').length,
+              localPresent: diffRows.filter((d) => d.localStatus === 'Present').length
+            },
+            diffRows,
+            message:
+              'Session already exists on server for this date. Review diff and choose server, local, or merge.'
           });
           continue;
+        }
+
+        // Strategy: keep server records untouched, mark offline entry resolved
+        if (hasConflict && resolutionStrategy === 'server') {
+          synced.push({
+            clientSyncId,
+            sessionId: existing._id,
+            subjectCode: subject.subjectCode,
+            dateString,
+            resolution: 'server'
+          });
+          continue;
+        }
+
+        // Determine final records list based on strategy (local vs merge)
+        let recordsToApply = records;
+        if (hasConflict && resolutionStrategy === 'merge') {
+          if (Array.isArray(resolvedRecords) && resolvedRecords.length > 0) {
+            recordsToApply = resolvedRecords;
+          } else {
+            // Smart merge: Present > Leave > Absent precedence between server and local
+            const priority = { Present: 3, Leave: 2, Absent: 1 };
+            const serverRecs = await AttendanceRecord.find({ sessionId: existing._id }).lean();
+            const mergedMap = new Map();
+            for (const sr of serverRecs) {
+              mergedMap.set(String(sr.studentId), {
+                studentId: String(sr.studentId),
+                status: sr.status,
+                remarks: sr.remarks || ''
+              });
+            }
+            for (const lr of records) {
+              if (
+                !isValidObjectId(String(lr.studentId)) ||
+                !VALID_ATTENDANCE_STATUSES.has(lr.status)
+              ) {
+                continue;
+              }
+              const sid = String(lr.studentId);
+              const existingRec = mergedMap.get(sid);
+              if (
+                !existingRec ||
+                (priority[lr.status] || 0) >= (priority[existingRec.status] || 0)
+              ) {
+                mergedMap.set(sid, {
+                  studentId: sid,
+                  status: lr.status,
+                  remarks: lr.remarks || existingRec?.remarks || ''
+                });
+              }
+            }
+            recordsToApply = [...mergedMap.values()];
+          }
         }
 
         const session =
@@ -931,8 +1100,13 @@ exports.syncOfflineSessions = async (req, res, next) => {
         session.markedBy = req.user._id;
         await session.save();
 
-        for (const rec of records) {
-          if (!isValidObjectId(String(rec.studentId)) || !VALID_ATTENDANCE_STATUSES.has(rec.status)) continue;
+        for (const rec of recordsToApply) {
+          if (
+            !isValidObjectId(String(rec.studentId)) ||
+            !VALID_ATTENDANCE_STATUSES.has(rec.status)
+          ) {
+            continue;
+          }
           await AttendanceRecord.findOneAndUpdate(
             { sessionId: session._id, studentId: rec.studentId },
             {
@@ -951,7 +1125,13 @@ exports.syncOfflineSessions = async (req, res, next) => {
         }
 
         await recalculateSessionCounts(session._id);
-        synced.push({ clientSyncId, sessionId: session._id, subjectCode: subject.subjectCode, dateString });
+        synced.push({
+          clientSyncId,
+          sessionId: session._id,
+          subjectCode: subject.subjectCode,
+          dateString,
+          resolution: hasConflict ? resolutionStrategy : 'created'
+        });
       } catch (e) {
         errors.push({ clientSyncId: item?.clientSyncId, message: e.message });
       }
@@ -972,8 +1152,12 @@ exports.syncOfflineSessions = async (req, res, next) => {
 // 6. Digital Attendance Register Signing (Faculty & HoD)
 exports.signAttendanceRegister = async (req, res, next) => {
   try {
-    const session = await AttendanceSession.findById(req.params.id).populate('subjectId', 'subjectCode');
-    if (!session) return res.status(404).json({ success: false, message: 'Attendance session not found.' });
+    const session = await AttendanceSession.findById(req.params.id).populate(
+      'subjectId',
+      'subjectCode'
+    );
+    if (!session)
+      return res.status(404).json({ success: false, message: 'Attendance session not found.' });
 
     const roleType = req.user.role === 'hod' || req.user.role === 'admin' ? 'hod' : 'faculty';
     const signatureHash = buildRegisterSignature({
@@ -1026,20 +1210,37 @@ exports.signAttendanceRegister = async (req, res, next) => {
 exports.requestCorrection = async (req, res, next) => {
   try {
     const { recordId, requestedStatus, reason } = req.body;
-    if (!recordId || !isValidObjectId(String(recordId)) || !VALID_ATTENDANCE_STATUSES.has(requestedStatus)) {
-      return res.status(400).json({ success: false, message: 'Valid recordId and requestedStatus are required.' });
+    if (
+      !recordId ||
+      !isValidObjectId(String(recordId)) ||
+      !VALID_ATTENDANCE_STATUSES.has(requestedStatus)
+    ) {
+      return res
+        .status(400)
+        .json({ success: false, message: 'Valid recordId and requestedStatus are required.' });
     }
     const cleanReason = asCleanString(reason, 500);
     if (cleanReason.length < 5) {
-      return res.status(400).json({ success: false, message: 'Provide a clear reason (at least 5 characters).' });
+      return res
+        .status(400)
+        .json({ success: false, message: 'Provide a clear reason (at least 5 characters).' });
     }
 
     const record = await AttendanceRecord.findOne({ _id: recordId, studentId: req.user.id });
-    if (!record) return res.status(404).json({ success: false, message: 'Attendance record not found.' });
+    if (!record)
+      return res.status(404).json({ success: false, message: 'Attendance record not found.' });
 
-    const existingPending = await AttendanceCorrection.findOne({ recordId: record._id, status: 'Pending' });
+    const existingPending = await AttendanceCorrection.findOne({
+      recordId: record._id,
+      status: 'Pending'
+    });
     if (existingPending) {
-      return res.status(400).json({ success: false, message: 'A pending correction request already exists for this record.' });
+      return res
+        .status(400)
+        .json({
+          success: false,
+          message: 'A pending correction request already exists for this record.'
+        });
     }
 
     const correction = await AttendanceCorrection.create({
@@ -1053,7 +1254,13 @@ exports.requestCorrection = async (req, res, next) => {
       reason: cleanReason
     });
 
-    res.status(201).json({ success: true, message: 'Correction request submitted to faculty.', data: correction });
+    res
+      .status(201)
+      .json({
+        success: true,
+        message: 'Correction request submitted to faculty.',
+        data: correction
+      });
   } catch (err) {
     next(err);
   }
@@ -1083,11 +1290,17 @@ exports.reviewCorrection = async (req, res, next) => {
   try {
     const { status, reviewRemarks } = req.body;
     if (!['Approved', 'Rejected'].includes(status)) {
-      return res.status(400).json({ success: false, message: 'Review status must be Approved or Rejected.' });
+      return res
+        .status(400)
+        .json({ success: false, message: 'Review status must be Approved or Rejected.' });
     }
 
-    const corr = await AttendanceCorrection.findById(req.params.id).populate('studentId', 'name usn email');
-    if (!corr) return res.status(404).json({ success: false, message: 'Correction request not found.' });
+    const corr = await AttendanceCorrection.findById(req.params.id).populate(
+      'studentId',
+      'name usn email'
+    );
+    if (!corr)
+      return res.status(404).json({ success: false, message: 'Correction request not found.' });
 
     corr.status = status;
     corr.reviewedBy = req.user._id;
@@ -1125,7 +1338,9 @@ exports.reviewCorrection = async (req, res, next) => {
       });
     }
 
-    res.status(200).json({ success: true, message: `Correction ${status.toLowerCase()}.`, data: corr });
+    res
+      .status(200)
+      .json({ success: true, message: `Correction ${status.toLowerCase()}.`, data: corr });
   } catch (err) {
     next(err);
   }

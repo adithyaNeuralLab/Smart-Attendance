@@ -49,6 +49,7 @@ const NotificationTemplate = require('../models/NotificationTemplate');
 const ReportTemplate = require('../models/ReportTemplate');
 const ReportVerification = require('../models/ReportVerification');
 const ScheduledReportSubscription = require('../models/ScheduledReportSubscription');
+const Credential = require('../models/Credential');
 const { DEFAULT_SCHEDULES } = require('../services/cronScheduler');
 const { DEFAULT_BADGE_DEFINITIONS } = require('../utils/engagementMath');
 const { DEFAULT_GRADE_BANDS } = require('../models/GradeScale');
@@ -107,7 +108,8 @@ const seedData = async (shouldDisconnect = true) => {
       NotificationTemplate.deleteMany({}),
       ReportTemplate.deleteMany({}),
       ReportVerification.deleteMany({}),
-      ScheduledReportSubscription.deleteMany({})
+      ScheduledReportSubscription.deleteMany({}),
+      Credential.deleteMany({})
     ]);
 
     // 0. Create Main Campus & Default Eligibility Rule

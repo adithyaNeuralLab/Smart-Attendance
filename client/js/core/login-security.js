@@ -140,6 +140,44 @@
     });
   }
 
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('[data-passkey-login]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!window.WebAuthnHelper) return;
+        const mode = btn.getAttribute('data-passkey-login');
+        const idInput =
+          mode === 'student'
+            ? document.getElementById('studentUSN')
+            : document.getElementById('teacherEmail');
+        const identifier = idInput ? idInput.value.trim() : '';
+        btn.disabled = true;
+        try {
+          const res = await window.WebAuthnHelper.loginWithPasskey(identifier);
+          if (res && res.token && res.user) {
+            setToken(res.token);
+            setUser(res.user);
+            if (typeof showToast === 'function') {
+              showToast('Passkey Verified', `Welcome back, ${res.user.name}!`, 'success');
+            }
+            const dest =
+              res.user.role === 'student'
+                ? 'student-dashboard.html'
+                : res.user.role === 'parent'
+                  ? 'parent-dashboard.html'
+                  : 'dashboard.html';
+            window.location.href = dest;
+          }
+        } catch (err) {
+          if (typeof showToast === 'function') {
+            showToast('Passkey Sign-In Failed', err.message, 'error');
+          }
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    });
+  });
+
   window.promptTwoFactorChallenge = promptTwoFactorChallenge;
   window.bindForgotPasswordTrigger = bindForgotPasswordTrigger;
 })();

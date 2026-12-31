@@ -105,6 +105,16 @@
 
         <!-- Two-Factor Authentication & Notification Channels -->
         <div class="filter-card">
+          <h3 style="font-size:16px; font-weight:700; margin-bottom:8px;"><i class="fas fa-fingerprint" style="color:var(--primary-500);" aria-hidden="true"></i> Passkey / Biometric Login (WebAuthn)</h3>
+          <p style="font-size:13px; color:var(--text-muted); margin-bottom:12px;">Sign in using your phone or laptop fingerprint / Face ID without typing a password. Account recovery always remains available via 2FA and Email OTP.</p>
+          <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px;">
+            <input type="text" id="passkeyDeviceName" class="form-control" placeholder="Device label (e.g. Pixel Fingerprint / Mac Touch ID)" style="max-width:300px; font-size:13px;">
+            <button type="button" id="registerPasskeyBtn" class="btn btn-primary btn-sm"><i class="fas fa-plus" aria-hidden="true"></i> Register Passkey</button>
+          </div>
+          <div id="passkeysListContainer" style="display:flex; flex-direction:column; gap:8px; font-size:12.5px;"></div>
+        </div>
+
+        <div class="filter-card">
           <h3 style="font-size:16px; font-weight:700; margin-bottom:8px;"><i class="fas fa-shield-halved" style="color:var(--success-color);" aria-hidden="true"></i> Two-Factor Authentication (2FA) &amp; Notifications</h3>
           <p style="font-size:13px; color:var(--text-muted); margin-bottom:12px;">Protect logins with Authenticator TOTP or Email OTP verification.</p>
           <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:14px;">
@@ -164,6 +174,7 @@
   <script src="js/core/toast.js"></script>
   <script src="js/core/modal.js"></script>
   <script src="js/core/api.js"></script>
+  <script src="js/core/webauthn.js"></script>
   <script src="js/core/nav.js"></script>
   <script src="js/core/auth.js"></script>
   <script src="js/pages/settings.js"></script>
